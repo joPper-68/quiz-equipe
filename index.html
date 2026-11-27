@@ -1,10 +1,46 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Quiz Equipe</title>
+<meta charset="UTF-8">
+<title>Quiz Equipe</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    max-width: 600px;
+    margin: auto;
+    padding: 20px;
+}
+button {
+    display: block;
+    margin: 10px 0;
+    padding: 10px;
+    width: 100%;
+}
+</style>
 </head>
 <body>
-    <h1>Mon Quiz</h1>
-    <p>Le site fonctionne !</p>
+
+<h1>Quiz Equipe</h1>
+
+<h2>Quelle est la capitale de la France ?</h2>
+
+<button onclick="reponse('Londres')">Londres</button>
+<button onclick="reponse('Paris')">Paris</button>
+<button onclick="reponse('Berlin')">Berlin</button>
+
+<p id="resultat"></p>
+
+<script>
+function reponse(valeur) {
+    if (valeur === 'Paris') {
+        document.getElementById('resultat').innerHTML =
+        "✅ Bonne réponse";
+    } else {
+        document.getElementById('resultat').innerHTML =
+        "❌ Mauvaise réponse";
+    }
+}
+</script>
+
 </body>
 </html>

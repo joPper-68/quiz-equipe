@@ -2,44 +2,100 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>Quiz Equipe</title>
+<title>Quiz Room</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
-body {
-    font-family: Arial, sans-serif;
-    max-width: 600px;
-    margin: auto;
-    padding: 20px;
+body{
+font-family:Arial;
+max-width:700px;
+margin:auto;
+padding:20px;
 }
-button {
-    display: block;
-    margin: 10px 0;
-    padding: 10px;
-    width: 100%;
+
+input,button{
+padding:10px;
+margin:5px;
+}
+
+#joueurs{
+margin-top:20px;
 }
 </style>
 </head>
 <body>
 
-<h1>Quiz Equipe</h1>
+<h1>Quiz Room</h1>
 
-<h2>Quelle est la capitale de la France ?</h2>
+<input id="pseudo" placeholder="Votre pseudo">
+<button onclick="rejoindre()">Rejoindre</button>
 
-<button onclick="reponse('Londres')">Londres</button>
-<button onclick="reponse('Paris')">Paris</button>
-<button onclick="reponse('Berlin')">Berlin</button>
+<h2>Joueurs connectés</h2>
 
-<p id="resultat"></p>
+<div id="joueurs"></div>
 
 <script>
-function reponse(valeur) {
-    if (valeur === 'Paris') {
-        document.getElementById('resultat').innerHTML =
-        "✅ Bonne réponse";
-    } else {
-        document.getElementById('resultat').innerHTML =
-        "❌ Mauvaise réponse";
-    }
+
+const supabaseUrl =
+'https://dybvmonikfmhqzrbqzcj.supabase.co'
+
+const supabaseKey =
+'sb_publishable_tgDsBhIXdGFkOFyMv-9lMA_IVweMAhZ'
+
+const supabase =
+window.supabase.createClient(
+supabaseUrl,
+supabaseKey
+)
+
+async function rejoindre() {
+
+const pseudo =
+document.getElementById('pseudo').value
+
+if(!pseudo) return
+
+await supabase
+.from('joueurs')
+.insert([
+{
+pseudo:pseudo
 }
+])
+
+chargerJoueurs()
+
+}
+
+async function chargerJoueurs(){
+
+const {data} =
+await supabase
+.from('joueurs')
+.select('*')
+.order('id')
+
+let html=''
+
+data.forEach(j=>{
+
+html += `<div>${j.pseudo}</div>`
+
+})
+
+document.getElementById('joueurs').innerHTML =
+html
+
+}
+
+chargerJoueurs()
+
+setInterval(
+chargerJoueurs,
+2000
+)
+
 </script>
 
 </body>

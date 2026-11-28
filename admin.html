@@ -2,295 +2,130 @@
 <html>
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
 <title>🏆 Admin Quiz</title>
 
 <style>
 
-*{
-margin:0;
-padding:0;
-box-sizing:border-box;
-font-family:Arial,sans-serif;
-}
-
 body{
-
-background:linear-gradient(
-135deg,
-#0f172a,
-#1e293b
-);
-
+font-family:Arial,sans-serif;
+background:linear-gradient(135deg,#0f172a,#1e293b);
 color:white;
-
-min-height:100vh;
-
 padding:30px;
 }
 
-.header{
-
-text-align:center;
-
-margin-bottom:30px;
-
-}
-
-.header h1{
-
-font-size:48px;
-
-color:#FFD700;
-
-}
-
-.header p{
-
-opacity:0.8;
-
-margin-top:10px;
-
-}
-
-.container{
-
-display:grid;
-
-grid-template-columns:
-1fr 350px;
-
-gap:20px;
-
-}
-
 .card{
-
-background:rgba(255,255,255,0.08);
-
-backdrop-filter:blur(8px);
-
+background:rgba(255,255,255,.08);
 padding:20px;
-
 border-radius:20px;
-
-box-shadow:
-0 10px 30px rgba(0,0,0,0.3);
-
-}
-
-.joueur{
-
-background:rgba(255,255,255,0.05);
-
-padding:15px;
-
-border-radius:12px;
-
-margin-bottom:10px;
-
-font-size:18px;
-}
-
-.stats{
-
-font-size:26px;
-
-color:#FFD700;
-
 margin-bottom:20px;
 }
 
 button{
-
+display:block;
 width:100%;
-
-padding:20px;
-
-border:none;
-
-border-radius:15px;
-
-cursor:pointer;
-
-font-size:20px;
-
-font-weight:bold;
-
-margin-bottom:15px;
-
-transition:.2s;
-}
-
-button:hover{
-
-transform:scale(1.03);
-
-}
-
-.launch{
-
-background:#22c55e;
-
-color:white;
-}
-
-.reset{
-
-background:#ef4444;
-
-color:white;
-}
-
-.phase{
-
-background:#3b82f6;
-
-color:white;
-}
-
-.titre{
-
-font-size:24px;
-
-margin-bottom:20px;
-}
-
-.etat{
-
-font-size:18px;
-
 padding:15px;
-
-border-radius:12px;
-
-background:#f59e0b;
-
-color:black;
-
+margin-bottom:10px;
+border:none;
+border-radius:10px;
+cursor:pointer;
 font-weight:bold;
+}
 
-text-align:center;
+.joueur{
+background:rgba(255,255,255,.08);
+padding:10px;
+border-radius:10px;
+margin-bottom:5px;
 }
 
 </style>
-
 </head>
 
 <body>
 
-<div class="header">
-
-<h1>🏆 QUIZ ÉQUIPE</h1>
-
-<p>Panneau Animateur</p>
-
-</div>
-
-<div class="container">
+<h1>🏆 ADMIN QUIZ</h1>
 
 <div class="card">
 
-<div class="titre">
-👥 Joueurs connectés
-</div>
+<h2>👥 Joueurs connectés</h2>
 
-<div class="stats" id="nb">
-0 joueur
-</div>
+<div id="nb"></div>
 
-<div id="joueurs"></div>
+<div id="liste"></div>
 
 </div>
 
 <div class="card">
 
-<div class="titre">
-🎮 Contrôle de la partie
-</div>
-
-<div class="etat" id="etat">
-EN ATTENTE
-</div>
-
-<br>
-
-<button
-class="launch"
-onclick="demarrerPartie()">
-🚀 LANCER LE QUIZ
+<button onclick="changerEtat('presentation')">
+📖 Présentation
 </button>
 
-<button
-class="phase"
-onclick="presentation()">
-📖 PRÉSENTATION
+<button onclick="changerEtat('jokers')">
+🎫 Jokers
 </button>
 
-<button
-class="phase"
-onclick="entrainement()">
-🧪 ENTRAÎNEMENT
+<button onclick="changerEtat('entrainement')">
+🧪 Entraînement
 </button>
 
-<button
-class="reset"
-onclick="resetQuiz()">
-🗑 RESET COMPLET
+<button onclick="changerEtat('manche1')">
+🎯 Manche 1
 </button>
 
-</div>
+<button onclick="changerEtat('pause')">
+⏸ Pause
+</button>
+
+<button onclick="changerEtat('finale')">
+🏆 Finale
+</button>
 
 </div>
 
 <script type="module">
 
-import { initializeApp }
-from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 
 import {
 getDatabase,
 ref,
-onValue,
 set,
-remove
-}
-from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
+onValue
+} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
 
 const firebaseConfig = {
-
 apiKey: "AIzaSyC7EC2foSQEpdL1rseFaFL3PMHW_ATka2w",
-
 authDomain: "quiz-equipe.firebaseapp.com",
-
-databaseURL:
-"https://quiz-equipe-default-rtdb.europe-west1.firebasedatabase.app",
-
+databaseURL: "https://quiz-equipe-default-rtdb.europe-west1.firebasedatabase.app",
 projectId: "quiz-equipe",
-
-storageBucket:
-"quiz-equipe.firebasestorage.app",
-
-messagingSenderId:
-"549952929289",
-
-appId:
-"1:549952929289:web:7839596d070cf4439042d8"
-
+storageBucket: "quiz-equipe.firebasestorage.app",
+messagingSenderId: "549952929289",
+appId: "1:549952929289:web:7839596d070cf4439042d8"
 };
 
-const app = initializeApp(firebaseConfig);
+const app=initializeApp(firebaseConfig);
+const db=getDatabase(app);
 
-const db = getDatabase(app);
+window.changerEtat=async function(etat){
 
-onValue(
-ref(db,"joueurs"),
-(snapshot)=>{
+await set(
+ref(db,"partie"),
+{
+etat:etat
+}
+);
 
-let html="";
+}
 
-let total=0;
+onValue(ref(db,"joueurs"),(snapshot)=>{
 
 const data=snapshot.val();
+
+let total=0;
+let html="";
 
 if(data){
 
@@ -298,7 +133,7 @@ Object.values(data).forEach(joueur=>{
 
 total++;
 
-html += `
+html+=`
 <div class="joueur">
 ✅ ${joueur.pseudo}
 </div>
@@ -308,61 +143,13 @@ html += `
 
 }
 
-document.getElementById('nb').innerHTML =
+document.getElementById("nb").innerHTML=
 `👥 ${total} joueur(s)`;
 
-document.getElementById('joueurs').innerHTML =
+document.getElementById("liste").innerHTML=
 html;
 
-}
-);
-
-window.demarrerPartie = async function(){
-
-await set(
-ref(db,"partie"),
-{
-etat:"presentation"
-}
-);
-
-document.getElementById('etat').innerHTML =
-"PRÉSENTATION";
-
-}
-
-window.presentation = async function(){
-
-await set(
-ref(db,"partie"),
-{
-etat:"presentation"
-}
-);
-
-}
-
-window.entrainement = async function(){
-
-await set(
-ref(db,"partie"),
-{
-etat:"entrainement"
-}
-);
-
-}
-
-window.resetQuiz = async function(){
-
-if(!confirm("Supprimer les joueurs ?"))
-return;
-
-await remove(
-ref(db,"joueurs")
-);
-
-}
+});
 
 </script>
 

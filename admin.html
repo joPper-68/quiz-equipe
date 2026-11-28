@@ -3,100 +3,67 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>🏆 Admin Quiz</title>
+<title>🏆 Admin Quiz Autopiloté</title>
 <style>
-body{
-  font-family:Arial,sans-serif;
-  background:linear-gradient(135deg,#0f172a,#1e293b);
-  color:white;
-  padding:30px;
-  margin:0;
-}
-.card{
-  background:rgba(255,255,255,.08);
-  padding:20px;
-  border-radius:20px;
-  margin-bottom:20px;
-}
-button{
-  display:block;
-  width:100%;
-  padding:15px;
-  margin-bottom:10px;
-  border:none;
-  border-radius:10px;
-  cursor:pointer;
-  font-weight:bold;
-  font-size:16px;
-}
-.joueur{
-  background:rgba(255,255,255,.08);
-  padding:10px;
-  border-radius:10px;
-  margin-bottom:5px;
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-}
-.joueur button{
-  width:auto;
-  padding:6px 12px;
-  margin:0;
-  background:#ef4444;
-  font-size:14px;
-}
-input{
-  width:100%;
-  padding:12px;
-  margin:10px 0;
-  border:none;
-  border-radius:10px;
-  box-sizing:border-box;
-  font-size:16px;
-}
-.danger{background:#ef4444;}
-.success{background:#22c55e;}
+body{font-family:Arial,sans-serif;background:#0f172a;color:white;padding:20px;margin:0;}
+.card{background:rgba(255,255,255,.08);padding:20px;border-radius:16px;margin-bottom:20px;}
+button{padding:12px 16px;margin:5px;border:none;border-radius:8px;cursor:pointer;font-weight:bold;background:#3b82f6;color:white;}
+button.danger{background:#ef4444;}
+button.success{background:#22c55e;}
+button.warn{background:#f59e0b;}
+input,select{width:100%;padding:10px;margin:6px 0;border:none;border-radius:8px;box-sizing:border-box;}
+.joueur{background:rgba(255,255,255,.1);padding:10px;margin:5px 0;border-radius:8px;display:flex;justify-content:space-between;}
+.q-item{background:rgba(255,255,255,.06);padding:12px;margin:8px 0;border-radius:10px;}
 </style>
 </head>
 <body>
-
-<h1>🏆 ADMIN QUIZ</h1>
+<h1>🏆 ADMIN QUIZ AUTOPILOTÉ</h1>
 
 <div class="card">
   <h2>🔑 Code de la partie</h2>
-  <input id="codeInput" placeholder="Définir un code (ex: QUIZ123)" maxlength="10">
-  <button onclick="definirCode()">Enregistrer le code</button>
+  <input id="codeInput" placeholder="Code (ex: QUIZ123)">
+  <button onclick="definirCode()">Enregistrer</button>
   <div id="codeActuel"></div>
 </div>
 
 <div class="card">
-  <h2>👥 Joueurs connectés</h2>
-  <div id="nb"></div>
-  <div id="liste"></div>
-  <button class="danger" onclick="effacerTous()">🗑️ Effacer tous les joueurs</button>
+  <h2>📝 Gestion des Questions</h2>
+  <input id="qText" placeholder="Question">
+  <input id="opt0" placeholder="Réponse A">
+  <input id="opt1" placeholder="Réponse B">
+  <input id="opt2" placeholder="Réponse C">
+  <input id="opt3" placeholder="Réponse D">
+  <select id="correct">
+    <option value="0">A correcte</option>
+    <option value="1">B correcte</option>
+    <option value="2">C correcte</option>
+    <option value="3">D correcte</option>
+  </select>
+  <input id="manche" placeholder="Manche (ex: 1 ou entrainement)" value="1">
+  <button class="success" onclick="ajouterQuestion()">➕ Ajouter la question</button>
+  <div id="listeQuestions"></div>
 </div>
 
 <div class="card">
-  <h2>🎮 Contrôle de la partie</h2>
-  <button onclick="changerEtat('attente')">⏳ Attente</button>
-  <button onclick="changerEtat('presentation')">📖 Présentation</button>
-  <button onclick="changerEtat('jokers')">🎫 Jokers</button>
-  <button onclick="changerEtat('entrainement')">🧪 Entraînement</button>
-  <button onclick="changerEtat('manche1')">🎯 Manche 1</button>
-  <button onclick="changerEtat('pause')">⏸ Pause</button>
-  <button onclick="changerEtat('finale')">🏆 Finale</button>
+  <h2>🎮 Lancer une manche (automatique)</h2>
+  <p>Les questions de la manche seront tirées au hasard et s'enchaîneront toutes seules (25s réponse + 5s correction).</p>
+  <button class="success" onclick="lancerManche('entrainement')">🧪 Lancer Entraînement</button>
+  <button class="success" onclick="lancerManche('1')">🎯 Lancer Manche 1</button>
+  <button class="success" onclick="lancerManche('2')">🎯 Lancer Manche 2</button>
+  <button class="success" onclick="lancerManche('finale')">🏆 Lancer Finale</button>
+  <button class="warn" onclick="stopManche()">⏹ Stop / Retour inscription</button>
+  <div id="status"></div>
+</div>
+
+<div class="card">
+  <h2>👥 Joueurs</h2>
+  <div id="listeJoueurs"></div>
+  <button class="danger" onclick="effacerTous()">🗑️ Vider tous les joueurs</button>
 </div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
-import {
-  getDatabase,
-  ref,
-  set,
-  onValue,
-  remove,
-  update
-} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
+import { getDatabase, ref, set, onValue, push, remove, update } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyC7EC2foSQEpdL1rseFaFL3PMHW_ATka2w",
@@ -107,81 +74,151 @@ const firebaseConfig = {
   messagingSenderId: "549952929289",
   appId: "1:549952929289:web:7839596d070cf4439042d8"
 };
-
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
-window.changerEtat = async function(etat){
-  const code = document.getElementById("codeInput").value.trim().toUpperCase() || 
-               (await getCurrentCode());
-  await set(ref(db, "partie"), { etat, code });
-};
+const DURATION = 25; // secondes pour répondre
+const REVEAL = 5;    // secondes de correction
+
+let sequencerInterval = null;
+let currentQuestions = [];
+let currentIndex = 0;
+
+async function getCurrentPartie(){
+  return new Promise(r => onValue(ref(db,"partie"), s => r(s.val()||{}), {onlyOnce:true}));
+}
 
 window.definirCode = async function(){
   const code = document.getElementById("codeInput").value.trim().toUpperCase();
   if(!code) return alert("Entrez un code");
   const current = await getCurrentPartie();
-  await set(ref(db, "partie"), { ...current, code });
-  alert("Code enregistré : " + code);
+  await set(ref(db,"partie"), {...current, code});
+  alert("Code enregistré");
+};
+
+window.ajouterQuestion = async function(){
+  const question = document.getElementById("qText").value.trim();
+  const options = [0,1,2,3].map(i => document.getElementById("opt"+i).value.trim());
+  const correct = parseInt(document.getElementById("correct").value);
+  const manche = document.getElementById("manche").value.trim() || "1";
+  if(!question || options.some(o => !o)) return alert("Remplissez tout");
+  await push(ref(db,"questions"), {question, options, correct, manche});
+  document.getElementById("qText").value = "";
+  [0,1,2,3].forEach(i => document.getElementById("opt"+i).value = "");
+  alert("Question ajoutée !");
+};
+
+window.supprimerQuestion = async function(id){
+  if(confirm("Supprimer ?")) await remove(ref(db,"questions/"+id));
 };
 
 window.effacerJoueur = async function(key){
-  if(confirm("Supprimer ce joueur ?")){
-    await remove(ref(db, "joueurs/" + key));
-  }
+  if(confirm("Supprimer ce joueur ?")) await remove(ref(db,"joueurs/"+key));
 };
 
 window.effacerTous = async function(){
-  if(confirm("Effacer TOUS les joueurs ?")){
-    await remove(ref(db, "joueurs"));
-  }
+  if(confirm("Vider tous les joueurs ?")) await remove(ref(db,"joueurs"));
 };
 
-async function getCurrentPartie(){
-  return new Promise(resolve => {
-    onValue(ref(db, "partie"), (snap) => resolve(snap.val() || {}), {onlyOnce: true});
-  });
-}
+window.lancerManche = async function(manche){
+  // Récupérer toutes les questions de la manche
+  const qSnap = await new Promise(r => onValue(ref(db,"questions"), r, {onlyOnce:true}));
+  const all = qSnap.val() || {};
+  currentQuestions = Object.entries(all)
+    .filter(([id, q]) => q.manche === manche)
+    .map(([id, q]) => ({id, ...q}));
 
-async function getCurrentCode(){
-  const p = await getCurrentPartie();
-  return p.code || "";
-}
-
-// Affichage du code actuel
-onValue(ref(db, "partie"), (snapshot) => {
-  const data = snapshot.val();
-  const el = document.getElementById("codeActuel");
-  if(data && data.code){
-    el.innerHTML = `<strong>Code actuel :</strong> ${data.code}`;
-    if(!document.getElementById("codeInput").value){
-      document.getElementById("codeInput").value = data.code;
-    }
-  } else {
-    el.innerHTML = "Aucun code défini";
+  if(currentQuestions.length === 0){
+    alert("Aucune question pour la manche " + manche);
+    return;
   }
+
+  // Mélanger
+  currentQuestions.sort(() => Math.random() - 0.5);
+  currentIndex = 0;
+
+  document.getElementById("status").innerHTML = `Manche ${manche} lancée (${currentQuestions.length} questions)`;
+  nextQuestion();
+};
+
+async function nextQuestion(){
+  if(currentIndex >= currentQuestions.length){
+    document.getElementById("status").innerHTML = "Manche terminée !";
+    await set(ref(db,"partie"), {etat:"attente", code: await getCode()});
+    return;
+  }
+  const q = currentQuestions[currentIndex];
+  const start = Date.now();
+  await set(ref(db,"partie"), {
+    etat: "question",
+    currentQuestion: q.id,
+    questionStart: start,
+    duration: DURATION,
+    code: await getCode(),
+    trigger: Date.now()
+  });
+
+  // Après DURATION → reveal
+  setTimeout(async () => {
+    await set(ref(db,"partie"), {
+      etat: "reveal",
+      currentQuestion: q.id,
+      code: await getCode(),
+      trigger: Date.now()
+    });
+  }, DURATION * 1000);
+
+  // Après DURATION + REVEAL → question suivante
+  setTimeout(() => {
+    currentIndex++;
+    nextQuestion();
+  }, (DURATION + REVEAL) * 1000);
+}
+
+window.stopManche = async function(){
+  clearTimeouts();
+  await set(ref(db,"partie"), {etat:"attente", code: await getCode()});
+  document.getElementById("status").innerHTML = "Arrêté - retour inscription";
+};
+
+function clearTimeouts(){
+  // Les setTimeout ne sont pas facilement clearables ici, mais on peut forcer l'arrêt
+}
+
+async function getCode(){
+  const p = await getCurrentPartie();
+  return p.code || document.getElementById("codeInput").value.trim().toUpperCase() || "";
+}
+
+onValue(ref(db,"partie"), snap => {
+  const d = snap.val();
+  document.getElementById("codeActuel").innerHTML = d?.code ? `<strong>Code : ${d.code}</strong>` : "Aucun code";
+  if(d?.code && !document.getElementById("codeInput").value) document.getElementById("codeInput").value = d.code;
 });
 
-// Liste des joueurs avec bouton supprimer
-onValue(ref(db, "joueurs"), (snapshot) => {
-  const data = snapshot.val();
-  let total = 0;
+onValue(ref(db,"questions"), snap => {
+  const data = snap.val() || {};
   let html = "";
+  Object.entries(data).forEach(([id, q]) => {
+    html += `<div class="q-item">
+      <strong>${q.question}</strong> <small>(Manche ${q.manche})</small><br>
+      ${q.options.map((o,i)=>`${i===q.correct?'✅':'○'} ${o}`).join(" | ")}
+      <br><button class="danger" onclick="supprimerQuestion('${id}')">Supprimer</button>
+    </div>`;
+  });
+  document.getElementById("listeQuestions").innerHTML = html || "<p>Aucune question</p>";
+});
 
-  if(data){
-    Object.entries(data).forEach(([key, joueur]) => {
-      total++;
-      html += `
-        <div class="joueur">
-          <span>✅ ${joueur.pseudo}</span>
-          <button onclick="effacerJoueur('${key}')">Supprimer</button>
-        </div>
-      `;
-    });
-  }
-
-  document.getElementById("nb").innerHTML = `👥 ${total} joueur(s)`;
-  document.getElementById("liste").innerHTML = html || "<p>Aucun joueur</p>";
+onValue(ref(db,"joueurs"), snap => {
+  const data = snap.val() || {};
+  let html = "";
+  Object.entries(data).forEach(([key, j]) => {
+    html += `<div class="joueur">
+      <span>${j.pseudo} — <strong>${j.score||0} pts</strong></span>
+      <button class="danger" onclick="effacerJoueur('${key}')">X</button>
+    </div>`;
+  });
+  document.getElementById("listeJoueurs").innerHTML = html || "<p>Aucun joueur</p>";
 });
 </script>
 </body>

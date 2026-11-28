@@ -2,158 +2,67 @@
 <html>
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 
-<title>🏆 Quiz Equipe</title>
+<title>🏆 Quiz Équipe</title>
 
 <style>
-
-*{
-margin:0;
-padding:0;
-box-sizing:border-box;
-font-family:Arial,sans-serif;
-}
-
 body{
-
-background:linear-gradient(
-135deg,
-#141E30,
-#243B55
-);
-
+font-family:Arial,sans-serif;
+background:linear-gradient(135deg,#141E30,#243B55);
+color:white;
 min-height:100vh;
-
 display:flex;
 justify-content:center;
 align-items:center;
-
-color:white;
+padding:20px;
 }
 
 .card{
-
-background:rgba(255,255,255,0.08);
-
-backdrop-filter:blur(8px);
-
-padding:40px;
-
-border-radius:20px;
-
-width:90%;
-max-width:600px;
-
-box-shadow:0 0 30px rgba(0,0,0,0.3);
-
-text-align:center;
-
-}
-
-h1{
-
-font-size:48px;
-
-margin-bottom:10px;
-
-}
-
-.subtitle{
-
-opacity:0.8;
-
-margin-bottom:30px;
-
-}
-
-input{
-
 width:100%;
+max-width:700px;
+background:rgba(255,255,255,.08);
+padding:30px;
+border-radius:20px;
+text-align:center;
+}
 
+input,button{
+width:100%;
 padding:15px;
-
+margin-top:10px;
 border:none;
-
 border-radius:10px;
-
-font-size:18px;
-
-margin-bottom:20px;
-
 }
 
 button{
-
-width:100%;
-
-padding:15px;
-
-border:none;
-
-border-radius:10px;
-
-font-size:20px;
-
-font-weight:bold;
-
 cursor:pointer;
-
-background:#FFD700;
-
-color:black;
-
-transition:0.3s;
-
+font-weight:bold;
 }
 
-button:hover{
-
-transform:scale(1.03);
-
-}
-
-.info{
-
-margin-top:30px;
-
-padding:15px;
-
-background:rgba(255,255,255,0.05);
-
-border-radius:10px;
-
-}
-
-#liste{
-
+#zoneJeu{
 margin-top:20px;
+}
 
+.countdown{
+font-size:100px;
+font-weight:bold;
+color:#FFD700;
+}
+
+.go{
+font-size:80px;
+font-weight:bold;
+color:#22c55e;
 }
 
 .joueur{
-
-background:rgba(255,255,255,0.08);
-
-padding:12px;
-
-margin-bottom:10px;
-
+background:rgba(255,255,255,.08);
+padding:10px;
+margin:5px;
 border-radius:10px;
-
 }
-
-.compteur{
-
-font-size:24px;
-
-margin-top:20px;
-
-color:#FFD700;
-
-}
-
 </style>
-
 </head>
 
 <body>
@@ -162,37 +71,23 @@ color:#FFD700;
 
 <h1>🏆 QUIZ ÉQUIPE</h1>
 
-<div class="subtitle">
-Culture • Rapidité • Stratégie
-</div>
-
-<input
-id="pseudo"
-placeholder="Entrez votre pseudo">
-
-<button onclick="ajouter()">
-🚀 REJOINDRE LA PARTIE
+<button id="sonBtn" onclick="toggleSon()">
+🔊 SON ON
 </button>
 
-<div class="compteur" id="nb">
-0 joueur connecté
-</div>
+<input id="pseudo" placeholder="Votre pseudo">
+
+<button onclick="ajouter()">
+🚀 REJOINDRE
+</button>
+
+<div id="zoneJeu">
+
+<h2>Salle d'attente</h2>
+
+<div id="compteur"></div>
 
 <div id="liste"></div>
-
-<div class="info">
-
-🎫 50/50
-
-⚡ Double Point
-
-🦹 Voleur
-
-🚫 Bloque
-
-<br><br>
-
-Préparez-vous à affronter les autres joueurs !
 
 </div>
 
@@ -200,47 +95,42 @@ Préparez-vous à affronter les autres joueurs !
 
 <script type="module">
 
-import { initializeApp }
-from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 
 import {
 getDatabase,
 ref,
 push,
 onValue
-}
-from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
+} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
 
 const firebaseConfig = {
-
 apiKey: "AIzaSyC7EC2foSQEpdL1rseFaFL3PMHW_ATka2w",
-
 authDomain: "quiz-equipe.firebaseapp.com",
-
-databaseURL:
-"https://quiz-equipe-default-rtdb.europe-west1.firebasedatabase.app",
-
+databaseURL: "https://quiz-equipe-default-rtdb.europe-west1.firebasedatabase.app",
 projectId: "quiz-equipe",
-
-storageBucket:
-"quiz-equipe.firebasestorage.app",
-
-messagingSenderId:
-"549952929289",
-
-appId:
-"1:549952929289:web:7839596d070cf4439042d8"
-
+storageBucket: "quiz-equipe.firebasestorage.app",
+messagingSenderId: "549952929289",
+appId: "1:549952929289:web:7839596d070cf4439042d8"
 };
 
 const app = initializeApp(firebaseConfig);
-
 const db = getDatabase(app);
 
-window.ajouter = async function(){
+let son=true;
 
-const pseudo =
-document.getElementById('pseudo').value;
+window.toggleSon=function(){
+
+son=!son;
+
+document.getElementById("sonBtn").innerHTML=
+son ? "🔊 SON ON" : "🔇 SON OFF";
+
+}
+
+window.ajouter=async function(){
+
+const pseudo=document.getElementById("pseudo").value;
 
 if(!pseudo) return;
 
@@ -248,25 +138,40 @@ await push(
 ref(db,"joueurs"),
 {
 pseudo:pseudo,
-date:Date.now()
+score:0
 }
 );
 
-document.getElementById('pseudo').value='';
+document.getElementById("pseudo").disabled=true;
 
 }
 
-onValue(
+async function countdown(){
 
-ref(db,"joueurs"),
+const zone=document.getElementById("zoneJeu");
 
-(snapshot)=>{
+for(let i=3;i>=1;i--){
 
-let html='';
+zone.innerHTML=
+`<div class="countdown">${i}</div>`;
 
-let total=0;
+await new Promise(r=>setTimeout(r,1000));
+
+}
+
+zone.innerHTML=
+`<div class="go">🚀 GO</div>`;
+
+await new Promise(r=>setTimeout(r,1000));
+
+}
+
+onValue(ref(db,"joueurs"),(snapshot)=>{
 
 const data=snapshot.val();
+
+let html="";
+let total=0;
 
 if(data){
 
@@ -274,7 +179,7 @@ Object.values(data).forEach(joueur=>{
 
 total++;
 
-html += `
+html+=`
 <div class="joueur">
 ✅ ${joueur.pseudo}
 </div>
@@ -284,15 +189,94 @@ html += `
 
 }
 
-document.getElementById('liste').innerHTML =
-html;
+const compteur=document.getElementById("compteur");
+const liste=document.getElementById("liste");
 
-document.getElementById('nb').innerHTML =
-`👥 ${total} joueur(s) connecté(s)`;
+if(compteur)
+compteur.innerHTML=`👥 ${total} joueur(s)`;
+
+if(liste)
+liste.innerHTML=html;
+
+});
+
+onValue(ref(db,"partie"),async(snapshot)=>{
+
+const partie=snapshot.val();
+
+if(!partie) return;
+
+const zone=document.getElementById("zoneJeu");
+
+switch(partie.etat){
+
+case "presentation":
+
+zone.innerHTML=`
+<h2>📖 Présentation</h2>
+<p>3 manches</p>
+<p>2 mini-jeux</p>
+<p>4 jokers</p>
+`;
+
+break;
+
+case "jokers":
+
+zone.innerHTML=`
+<h2>🎫 Les Jokers</h2>
+<p>50/50</p>
+<p>Double Point</p>
+<p>Voleur</p>
+<p>Bloque</p>
+`;
+
+break;
+
+case "entrainement":
+
+await countdown();
+
+zone.innerHTML=`
+<h2>🧪 Entraînement</h2>
+<p>2 questions de démonstration</p>
+`;
+
+break;
+
+case "manche1":
+
+await countdown();
+
+zone.innerHTML=`
+<h2>🎯 Manche 1</h2>
+<p>10 questions</p>
+<p>+1 par bonne réponse</p>
+`;
+
+break;
+
+case "pause":
+
+zone.innerHTML=`
+<h1>⏸ PAUSE</h1>
+`;
+
+break;
+
+case "finale":
+
+await countdown();
+
+zone.innerHTML=`
+<h1>🏆 FINALE</h1>
+`;
+
+break;
 
 }
 
-);
+});
 
 </script>
 

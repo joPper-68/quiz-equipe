@@ -3,32 +3,41 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>🏆 Quiz Équipe - Joueur</title>
+<title>🏆 Quiz Équipe</title>
 <style>
-body{font-family:Arial,sans-serif;background:linear-gradient(135deg,#141E30,#243B55);color:white;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:15px;margin:0;}
-.card{width:100%;max-width:800px;background:rgba(255,255,255,.08);padding:25px;border-radius:20px;text-align:center;}
+body{font-family:Arial,sans-serif;background:linear-gradient(135deg,#141E30,#243B55);color:white;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:15px;margin:0;overflow:hidden;}
+.card{width:100%;max-width:800px;background:rgba(255,255,255,.08);padding:25px;border-radius:20px;text-align:center;position:relative;}
 input,button{width:100%;padding:14px;margin-top:10px;border:none;border-radius:10px;font-size:16px;box-sizing:border-box;}
 button{cursor:pointer;font-weight:bold;background:#3b82f6;color:white;}
 button:disabled{background:#64748b;cursor:not-allowed;}
-.option{background:#1e293b;margin:8px 0;text-align:left;padding-left:20px;font-size:18px;}
-.option.correct{background:#22c55e;}
-.option.wrong{background:#ef4444;}
-.option.hidden{opacity:0.25;pointer-events:none;}
+.option{background:#1e293b;margin:8px 0;text-align:left;padding-left:20px;font-size:18px;border:3px solid transparent;}
+.option.correct{border-color:#22c55e;background:#166534;}
+.option.wrong{background:#7f1d1d;}
+.option.hidden{opacity:0.2;pointer-events:none;}
+.blocked{box-shadow:0 0 25px #a855f7;}
 .timer{font-size:48px;font-weight:bold;color:#FFD700;margin:10px 0;}
 .score{font-size:1.4em;margin:10px 0;color:#FFD700;}
 .jokers{display:flex;gap:8px;margin:15px 0;flex-wrap:wrap;}
 .jokers button{flex:1;min-width:110px;background:#8b5cf6;}
 .error{color:#f87171;}
+.countdown-big{font-size:120px;font-weight:bold;color:#FFD700;text-shadow:0 0 30px #FFD700;animation:pulse 0.4s;}
+.go-big{font-size:100px;font-weight:bold;color:#22c55e;text-shadow:0 0 40px #22c55e;}
+@keyframes pulse{0%{transform:scale(1);}50%{transform:scale(1.15);}100%{transform:scale(1);}}
+.sparkle{position:absolute;width:8px;height:8px;background:#FFD700;border-radius:50%;pointer-events:none;animation:sparkle 1.2s forwards;}
+@keyframes sparkle{to{transform:translateY(-100px) scale(0);opacity:0;}}
+.result-page{font-size:1.1em;line-height:1.6;}
+.rank{background:rgba(255,255,255,.1);margin:8px 0;padding:10px;border-radius:10px;}
 </style>
 </head>
 <body>
-<div class="card">
+<div class="card" id="mainCard">
   <h1>🏆 QUIZ ÉQUIPE</h1>
   <div id="loginZone">
     <input id="code" placeholder="Code de la partie" maxlength="10">
     <input id="pseudo" placeholder="Votre pseudo">
     <button onclick="rejoindre()">🚀 REJOINDRE</button>
     <div id="error" class="error"></div>
+    <button style="background:#64748b" onclick="resetSession()">Réinitialiser ma session</button>
   </div>
   <div id="zoneJeu" style="display:none;">
     <div class="score" id="scoreDisplay">Score : 0</div>
@@ -59,6 +68,40 @@ let myData = null;
 let currentQ = null;
 let answered = false;
 let timerInterval = null;
+let audioCtx = null;
+let ambientInterval = null;
+
+function getAudio(){
+  if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function playTone(freq, duration=0.3, type="sine", vol=0.15){
+  try{
+    const ctx = getAudio();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.value = freq; osc.type = type;
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration);
+    osc.start(); osc.stop(ctx.currentTime + duration);
+  }catch(e){}
+}
+function playAmbient(){
+  stopAmbient();
+  const notes = [220, 247, 262, 294];
+  let i = 0;
+  ambientInterval = setInterval(() => {
+    playTone(notes[i % notes.length], 1.2, "sine", 0.08);
+    i++;
+  }, 1400);
+}
+function stopAmbient(){ if(ambientInterval) clearInterval(ambientInterval); }
+function playJingleVictory(){ [523,659,784,1046,1319].forEach((f,i)=> setTimeout(()=>playTone(f,0.3,"triangle",0.25), i*160)); }
+function playJingleDefeat(){ [392,349,311,262].forEach((f,i)=> setTimeout(()=>playTone(f,0.45,"sawtooth",0.2), i*220)); }
+function playGo(){ [523,659,784,1046,1319,1568].forEach((f,i)=> setTimeout(()=>playTone(f,0.22,"square",0.3), i*100)); }
+
+window.resetSession = function(){ localStorage.removeItem("playerKey"); location.reload(); };
 
 window.rejoindre = async function(){
   const code = document.getElementById("code").value.trim().toUpperCase();
@@ -66,19 +109,20 @@ window.rejoindre = async function(){
   const errorEl = document.getElementById("error");
   errorEl.textContent = "";
   if(!code || !pseudo){ errorEl.textContent = "Code et pseudo requis"; return; }
-
   const partieSnap = await new Promise(r => onValue(ref(db,"partie"), r, {onlyOnce:true}));
   const partie = partieSnap.val();
   if(!partie || !partie.code || partie.code.toUpperCase() !== code){ errorEl.textContent = "Code invalide"; return; }
-
   const q = query(ref(db,"joueurs"), orderByChild("pseudo"), equalTo(pseudo));
   const existing = await new Promise(r => onValue(q, r, {onlyOnce:true}));
   if(existing.exists()){ errorEl.textContent = "Pseudo déjà pris"; return; }
-
   const newRef = await push(ref(db,"joueurs"), {
     pseudo, score:0,
     jokers:{fifty:true, double:true, voleur:true, bloque:true},
-    blocked:false, doubleActive:false, fiftyUsed:false
+    jokersUsed:{fifty:0, double:0, voleur:0, bloque:0},
+    targeted:0, correctCount:0, wrongCount:0,
+    blocked:false, doubleActive:false, fiftyUsed:false,
+    streak:0, consecutiveWrong:0, answeredCurrent:false,
+    answers:{}
   });
   playerKey = newRef.key;
   localStorage.setItem("playerKey", playerKey);
@@ -87,6 +131,9 @@ window.rejoindre = async function(){
 };
 
 if(playerKey){
+  onValue(ref(db, "joueurs/"+playerKey), snap => {
+    if(!snap.exists()){ localStorage.removeItem("playerKey"); location.reload(); }
+  }, {onlyOnce:true});
   document.getElementById("loginZone").style.display = "none";
   document.getElementById("zoneJeu").style.display = "block";
 }
@@ -112,50 +159,92 @@ function renderJokers(){
 
 window.useJoker = async function(type){
   if(!myData || !myData.jokers[type]) return;
+  const used = {...(myData.jokersUsed||{})};
+  used[type] = (used[type]||0)+1;
   if(type === "fifty"){
+    await update(ref(db, "joueurs/"+playerKey), {fiftyUsed:true, jokersUsed:used});
     await update(ref(db, "joueurs/"+playerKey+"/jokers"), {fifty:false});
-    await update(ref(db, "joueurs/"+playerKey), {fiftyUsed:true});
   } else if(type === "double"){
+    await update(ref(db, "joueurs/"+playerKey), {doubleActive:true, jokersUsed:used});
     await update(ref(db, "joueurs/"+playerKey+"/jokers"), {double:false});
-    await update(ref(db, "joueurs/"+playerKey), {doubleActive:true});
-    alert("Double Point activé pour cette question !");
   } else if(type === "voleur" || type === "bloque"){
     const target = prompt("Pseudo de la cible :");
     if(!target) return;
     await update(ref(db, "joueurs/"+playerKey+"/jokers"), {[type]:false});
+    await update(ref(db, "joueurs/"+playerKey), {jokersUsed:used});
     await set(ref(db, "actions/"+Date.now()), {from: myData.pseudo, type, target, playerKey});
   }
 };
+
+function spawnSparkles(){
+  for(let i=0;i<40;i++){
+    const s = document.createElement("div");
+    s.className = "sparkle";
+    s.style.left = (Math.random()*100)+"%";
+    s.style.top = "40%";
+    document.body.appendChild(s);
+    setTimeout(()=>s.remove(), 1200);
+  }
+}
 
 window.repondre = async function(index){
   if(answered || !currentQ || (myData && myData.blocked)) return;
   answered = true;
   const correct = currentQ.correct === index;
   let points = correct ? (myData.doubleActive ? 2 : 1) : 0;
+  let updates = { answeredCurrent: true, doubleActive: false };
+  updates.answers = {...(myData.answers||{})};
+  updates.answers[currentQId] = {selected: index, correct};
+
   if(correct){
-    await update(ref(db, "joueurs/"+playerKey), {
-      score: (myData.score || 0) + points,
-      doubleActive: false
-    });
+    updates.score = (myData.score || 0) + points;
+    updates.correctCount = (myData.correctCount || 0) + 1;
+    updates.streak = (myData.streak || 0) + 1;
+    updates.consecutiveWrong = 0;
+    if(updates.streak >= 4){ playJingleVictory(); updates.streak = 0; }
+    if(points >= 5) spawnSparkles();
+  } else {
+    updates.wrongCount = (myData.wrongCount || 0) + 1;
+    updates.streak = 0;
+    updates.consecutiveWrong = (myData.consecutiveWrong || 0) + 1;
+    if(updates.consecutiveWrong >= 3){ playJingleDefeat(); updates.consecutiveWrong = 0; }
   }
+  await update(ref(db, "joueurs/"+playerKey), updates);
+
   document.querySelectorAll(".option").forEach((btn, i) => {
     if(i === currentQ.correct) btn.classList.add("correct");
-    else if(i === index && !correct) btn.classList.add("wrong");
+    else if(i === index) btn.classList.add("wrong");
     btn.disabled = true;
   });
+  if(myData.blocked) document.getElementById("mainCard").classList.add("blocked");
 };
 
+let currentQId = null;
 function startTimer(duration, startTime){
   clearInterval(timerInterval);
   const timerEl = document.getElementById("timer");
   function update(){
     const elapsed = Math.floor((Date.now() - startTime) / 1000);
     const remaining = Math.max(0, duration - elapsed);
-    timerEl.textContent = remaining > 0 ? remaining + "s" : "Temps écoulé";
+    timerEl.textContent = remaining > 0 ? remaining + "s" : "0s";
     if(remaining <= 0) clearInterval(timerInterval);
   }
   update();
-  timerInterval = setInterval(update, 500);
+  timerInterval = setInterval(update, 300);
+}
+
+async function spectacularCountdown(){
+  const content = document.getElementById("content");
+  stopAmbient();
+  for(let i=3; i>=1; i--){
+    content.innerHTML = `<div class="countdown-big">${i}</div>`;
+    playTone(300 + i*100, 0.4, "square", 0.3);
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  content.innerHTML = `<div class="go-big">🚀 GO !</div>`;
+  playGo();
+  spawnSparkles();
+  await new Promise(r => setTimeout(r, 1500));
 }
 
 onValue(ref(db, "partie"), async snap => {
@@ -165,40 +254,44 @@ onValue(ref(db, "partie"), async snap => {
   answered = false;
   clearInterval(timerInterval);
   document.getElementById("timer").textContent = "";
+  document.getElementById("mainCard").classList.remove("blocked");
 
   if(!partie.etat || partie.etat === "attente"){
-    content.innerHTML = `<h2>Salle d'attente</h2><p>En attente du démarrage de la manche...</p>`;
+    content.innerHTML = `<h2>Salle d'attente</h2><p>Ambiance...</p>`;
+    playAmbient();
     return;
   }
   if(partie.etat === "presentation"){
-    content.innerHTML = `<h2>📖 Présentation</h2><p>Les questions vont s'enchaîner automatiquement.</p>`;
+    stopAmbient();
+    content.innerHTML = `<h2>📖 Présentation</h2>`;
     return;
   }
-  if(partie.etat === "jokers"){
-    content.innerHTML = `<h2>🎫 Jokers</h2><p>50/50 • Double Point • Voleur • Bloque</p>`;
+  if(partie.etat === "finale_start"){
+    await spectacularCountdown();
     return;
   }
   if(partie.etat === "question" && partie.currentQuestion){
+    stopAmbient();
+    currentQId = partie.currentQuestion;
     const qSnap = await new Promise(r => onValue(ref(db, "questions/"+partie.currentQuestion), r, {onlyOnce:true}));
     currentQ = qSnap.val();
     if(!currentQ) return;
+    await update(ref(db, "joueurs/"+playerKey), {answeredCurrent:false, blocked:false});
 
     let optionsHtml = currentQ.options.map((opt, i) => 
       `<button class="option" onclick="repondre(${i})">${opt}</button>`
     ).join("");
     content.innerHTML = `<h2>${currentQ.question}</h2>${optionsHtml}`;
-
     if(partie.questionStart) startTimer(partie.duration || 25, partie.questionStart);
+    playGo();
 
     if(myData && myData.fiftyUsed){
       const wrong = [0,1,2,3].filter(i => i !== currentQ.correct);
       const toHide = wrong.sort(() => 0.5 - Math.random()).slice(0,2);
-      setTimeout(() => {
-        toHide.forEach(i => {
-          const btns = document.querySelectorAll(".option");
-          if(btns[i]) btns[i].classList.add("hidden");
-        });
-      }, 100);
+      setTimeout(() => toHide.forEach(i => {
+        const btns = document.querySelectorAll(".option");
+        if(btns[i]) btns[i].classList.add("hidden");
+      }), 200);
       await update(ref(db, "joueurs/"+playerKey), {fiftyUsed:false});
     }
   }
@@ -209,19 +302,103 @@ onValue(ref(db, "partie"), async snap => {
     });
     content.innerHTML += `<h3 style="color:#22c55e">Bonne réponse : ${currentQ.options[currentQ.correct]}</h3>`;
   }
+  if(partie.etat === "results"){
+    await showResults();
+  }
 });
+
+async function showResults(){
+  const content = document.getElementById("content");
+  const jSnap = await new Promise(r => onValue(ref(db,"joueurs"), r, {onlyOnce:true}));
+  const joueurs = Object.values(jSnap.val() || {});
+  const qSnap = await new Promise(r => onValue(ref(db,"questions"), r, {onlyOnce:true}));
+  const questions = qSnap.val() || {};
+
+  // Rankings
+  const byCorrect = [...joueurs].sort((a,b)=>(b.correctCount||0)-(a.correctCount||0));
+  const byScore = [...joueurs].sort((a,b)=>(b.score||0)-(a.score||0));
+  const byJokers = [...joueurs].sort((a,b)=>{
+    const ua = Object.values(a.jokersUsed||{}).reduce((s,n)=>s+n,0);
+    const ub = Object.values(b.jokersUsed||{}).reduce((s,n)=>s+n,0);
+    return ub - ua;
+  });
+  const byTargeted = [...joueurs].sort((a,b)=>(b.targeted||0)-(a.targeted||0));
+  const byFair = [...joueurs].sort((a,b)=>{
+    const fa = (a.correctCount||0) - (Object.values(a.jokersUsed||{}).reduce((s,n)=>s+n,0));
+    const fb = (b.correctCount||0) - (Object.values(b.jokersUsed||{}).reduce((s,n)=>s+n,0));
+    return fb - fa;
+  });
+
+  let pages = [
+    {title:"🏆 Plus de bonnes réponses", list: byCorrect, field: j => j.correctCount||0},
+    {title:"💰 Plus de points", list: byScore, field: j => j.score||0},
+    {title:"🃏 Meilleure utilisation des jokers", list: byJokers, field: j => Object.values(j.jokersUsed||{}).reduce((s,n)=>s+n,0)},
+    {title:"🎯 Plus ciblé par les jokers", list: byTargeted, field: j => j.targeted||0},
+    {title:"🤝 Plus fair-play", list: byFair, field: j => (j.correctCount||0) - Object.values(j.jokersUsed||{}).reduce((s,n)=>s+n,0)}
+  ];
+
+  let pageIndex = 0;
+  function renderPage(){
+    const p = pages[pageIndex];
+    let html = `<div class="result-page"><h2>${p.title}</h2>`;
+    p.list.slice(0,5).forEach((j,i) => {
+      html += `<div class="rank">${i+1}. ${j.pseudo} — ${p.field(j)}</div>`;
+    });
+    html += `<button onclick="nextResultPage()">Page suivante</button></div>`;
+    content.innerHTML = html;
+  }
+  window.nextResultPage = function(){
+    pageIndex++;
+    if(pageIndex < pages.length) renderPage();
+    else showQuestionReport();
+  };
+  renderPage();
+
+  async function showQuestionReport(){
+    let html = `<div class="result-page"><h2>📊 Compte-rendu des questions</h2>`;
+    for(const [qid, q] of Object.entries(questions)){
+      let total = 0, correct = 0;
+      joueurs.forEach(j => {
+        if(j.answers && j.answers[qid]){
+          total++;
+          if(j.answers[qid].correct) correct++;
+        }
+      });
+      const pct = total ? Math.round(correct/total*100) : 0;
+      html += `<div class="rank"><strong>${q.question}</strong><br>
+        Bonne réponse : ${q.options[q.correct]}<br>
+        Réussite : ${pct}% (${correct}/${total})</div>`;
+    }
+    html += `<button onclick="showPersonal()">Mon compte-rendu</button></div>`;
+    content.innerHTML = html;
+  }
+
+  window.showPersonal = function(){
+    if(!myData) return;
+    let html = `<div class="result-page"><h2>📋 Mon compte-rendu</h2>
+      <p>Score : ${myData.score||0} | Bonnes : ${myData.correctCount||0} | Erreurs : ${myData.wrongCount||0}</p>`;
+    for(const [qid, ans] of Object.entries(myData.answers||{})){
+      const q = questions[qid];
+      if(!q) continue;
+      html += `<div class="rank">${q.question}<br>
+        Ma réponse : ${q.options[ans.selected]} ${ans.correct ? '✅' : '❌'}<br>
+        Bonne : ${q.options[q.correct]}</div>`;
+    }
+    content.innerHTML = html;
+  };
+}
 
 onValue(ref(db, "actions"), snap => {
   const actions = snap.val() || {};
   Object.values(actions).forEach(act => {
     if(act.target === myData?.pseudo && act.type === "bloque"){
-      update(ref(db, "joueurs/"+playerKey), {blocked:true});
-      alert("Vous avez été bloqué sur cette question !");
+      update(ref(db, "joueurs/"+playerKey), {blocked:true, targeted: (myData.targeted||0)+1});
+      document.getElementById("mainCard").classList.add("blocked");
     }
     if(act.target === myData?.pseudo && act.type === "voleur"){
       if((myData.score || 0) > 0){
-        update(ref(db, "joueurs/"+playerKey), {score: Math.max(0, myData.score - 1)});
-        alert("1 point vous a été volé !");
+        update(ref(db, "joueurs/"+playerKey), {score: Math.max(0, myData.score - 1), targeted: (myData.targeted||0)+1});
+        document.getElementById("mainCard").classList.add("blocked");
       }
     }
   });

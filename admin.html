@@ -338,13 +338,14 @@ async function nextQuestion(){
   });
 
   setTimeout(async () => {
+    const now = Date.now();
     await set(ref(db,"partie"), {
       etat: "question",
       currentQuestion: q.id,
-      questionStart: Date.now(),
+      questionStart: now,
       duration: DURATION,
       code: await getCode(),
-      trigger: Date.now(),
+      trigger: now,
       mode: manche === "entrainement" ? "entrainement" : "normal"
     });
   }, 3000);

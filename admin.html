@@ -227,11 +227,13 @@ window.lancerManche = async function(manche){
   const source = manche === "entrainement" ? "trainingQuestions" : "questions";
   const qSnap = await new Promise(r => onValue(ref(db, source), r, {onlyOnce:true}));
   const all = qSnap.val() || {};
-  currentQuestions = Object.entries(all)
+  let list = Object.entries(all)
     .filter(([id,q]) => manche === "entrainement" || q.manche === manche)
     .map(([id,q]) => ({id,...q}));
-  if(!currentQuestions.length) return alert("Aucune question");
-  currentQuestions.sort(() => Math.random() - 0.5);
+  if(!list.length) return alert("Aucune question");
+  list.sort(() => Math.random() - 0.5);
+  const max = manche === "entrainement" ? 5 : 10;
+  currentQuestions = list.slice(0, max);
   currentIndex = 0;
   document.getElementById("status").innerHTML = `Manche ${manche} : ${currentQuestions.length} questions`;
   nextQuestion();
@@ -260,7 +262,8 @@ async function nextQuestion(){
     questionStart: start,
     duration: DURATION,
     code: await getCode(),
-    trigger: Date.now()
+    trigger: Date.now(),
+    mode: manche === "entrainement" ? "entrainement" : "normal"
   });
 
   const jSnap = await new Promise(r => onValue(ref(db,"joueurs"), r, {onlyOnce:true}));

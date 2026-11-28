@@ -1,284 +1,253 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-
 <title>🏆 Quiz Équipe</title>
-
 <style>
 body{
-font-family:Arial,sans-serif;
-background:linear-gradient(135deg,#141E30,#243B55);
-color:white;
-min-height:100vh;
-display:flex;
-justify-content:center;
-align-items:center;
-padding:20px;
+  font-family:Arial,sans-serif;
+  background:linear-gradient(135deg,#141E30,#243B55);
+  color:white;
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  padding:20px;
+  margin:0;
 }
-
 .card{
-width:100%;
-max-width:700px;
-background:rgba(255,255,255,.08);
-padding:30px;
-border-radius:20px;
-text-align:center;
+  width:100%;
+  max-width:700px;
+  background:rgba(255,255,255,.08);
+  padding:30px;
+  border-radius:20px;
+  text-align:center;
 }
-
 input,button{
-width:100%;
-padding:15px;
-margin-top:10px;
-border:none;
-border-radius:10px;
+  width:100%;
+  padding:15px;
+  margin-top:10px;
+  border:none;
+  border-radius:10px;
+  font-size:16px;
+  box-sizing:border-box;
 }
-
 button{
-cursor:pointer;
-font-weight:bold;
+  cursor:pointer;
+  font-weight:bold;
+  background:#3b82f6;
+  color:white;
 }
-
-#zoneJeu{
-margin-top:20px;
+button:disabled{
+  background:#64748b;
+  cursor:not-allowed;
 }
-
-.countdown{
-font-size:100px;
-font-weight:bold;
-color:#FFD700;
-}
-
-.go{
-font-size:80px;
-font-weight:bold;
-color:#22c55e;
-}
-
+#zoneJeu{margin-top:20px;}
+.countdown{font-size:100px;font-weight:bold;color:#FFD700;}
+.go{font-size:80px;font-weight:bold;color:#22c55e;}
 .joueur{
-background:rgba(255,255,255,.08);
-padding:10px;
-margin:5px;
-border-radius:10px;
+  background:rgba(255,255,255,.08);
+  padding:10px;
+  margin:5px 0;
+  border-radius:10px;
 }
+.error{color:#f87171;margin-top:10px;}
 </style>
 </head>
-
 <body>
 
 <div class="card">
+  <h1>🏆 QUIZ ÉQUIPE</h1>
 
-<h1>🏆 QUIZ ÉQUIPE</h1>
+  <button id="sonBtn" onclick="toggleSon()">🔊 SON ON</button>
 
-<button id="sonBtn" onclick="toggleSon()">
-🔊 SON ON
-</button>
+  <div id="loginZone">
+    <input id="code" placeholder="Code de la partie" maxlength="10">
+    <input id="pseudo" placeholder="Votre pseudo">
+    <button id="joinBtn" onclick="rejoindre()">🚀 REJOINDRE</button>
+    <div id="error" class="error"></div>
+  </div>
 
-<input id="pseudo" placeholder="Votre pseudo">
-
-<button onclick="ajouter()">
-🚀 REJOINDRE
-</button>
-
-<div id="zoneJeu">
-
-<h2>Salle d'attente</h2>
-
-<div id="compteur"></div>
-
-<div id="liste"></div>
-
-</div>
-
+  <div id="zoneJeu" style="display:none;">
+    <h2>Salle d'attente</h2>
+    <div id="compteur"></div>
+    <div id="liste"></div>
+  </div>
 </div>
 
 <script type="module">
-
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
-
 import {
-getDatabase,
-ref,
-push,
-onValue
+  getDatabase,
+  ref,
+  push,
+  onValue,
+  query,
+  orderByChild,
+  equalTo
 } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
 
 const firebaseConfig = {
-apiKey: "AIzaSyC7EC2foSQEpdL1rseFaFL3PMHW_ATka2w",
-authDomain: "quiz-equipe.firebaseapp.com",
-databaseURL: "https://quiz-equipe-default-rtdb.europe-west1.firebasedatabase.app",
-projectId: "quiz-equipe",
-storageBucket: "quiz-equipe.firebasestorage.app",
-messagingSenderId: "549952929289",
-appId: "1:549952929289:web:7839596d070cf4439042d8"
+  apiKey: "AIzaSyC7EC2foSQEpdL1rseFaFL3PMHW_ATka2w",
+  authDomain: "quiz-equipe.firebaseapp.com",
+  databaseURL: "https://quiz-equipe-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "quiz-equipe",
+  storageBucket: "quiz-equipe.firebasestorage.app",
+  messagingSenderId: "549952929289",
+  appId: "1:549952929289:web:7839596d070cf4439042d8"
 };
 
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
-let son=true;
+let son = true;
+let playerKey = localStorage.getItem("playerKey") || null;
 
-window.toggleSon=function(){
+window.toggleSon = function(){
+  son = !son;
+  document.getElementById("sonBtn").innerHTML = son ? "🔊 SON ON" : "🔇 SON OFF";
+};
 
-son=!son;
+window.rejoindre = async function(){
+  const code = document.getElementById("code").value.trim().toUpperCase();
+  const pseudo = document.getElementById("pseudo").value.trim();
+  const errorEl = document.getElementById("error");
+  errorEl.textContent = "";
 
-document.getElementById("sonBtn").innerHTML=
-son ? "🔊 SON ON" : "🔇 SON OFF";
+  if(!code || !pseudo){
+    errorEl.textContent = "Code et pseudo requis";
+    return;
+  }
 
-}
+  // Vérifier le code de la partie
+  const partieSnap = await new Promise(resolve => {
+    onValue(ref(db, "partie"), resolve, {onlyOnce: true});
+  });
+  const partie = partieSnap.val();
+  if(!partie || !partie.code || partie.code.toUpperCase() !== code){
+    errorEl.textContent = "Code de partie invalide";
+    return;
+  }
 
-window.ajouter=async function(){
+  // Vérifier doublon de pseudo
+  const joueursRef = ref(db, "joueurs");
+  const q = query(joueursRef, orderByChild("pseudo"), equalTo(pseudo));
+  const existing = await new Promise(resolve => {
+    onValue(q, resolve, {onlyOnce: true});
+  });
 
-const pseudo=document.getElementById("pseudo").value;
+  if(existing.exists()){
+    errorEl.textContent = "Ce pseudo est déjà pris";
+    return;
+  }
 
-if(!pseudo) return;
+  // Ajouter le joueur
+  const newRef = await push(joueursRef, {
+    pseudo: pseudo,
+    score: 0,
+    joinedAt: Date.now()
+  });
 
-await push(
-ref(db,"joueurs"),
-{
-pseudo:pseudo,
-score:0
-}
-);
+  playerKey = newRef.key;
+  localStorage.setItem("playerKey", playerKey);
+  localStorage.setItem("playerPseudo", pseudo);
 
-document.getElementById("pseudo").disabled=true;
+  document.getElementById("loginZone").style.display = "none";
+  document.getElementById("zoneJeu").style.display = "block";
+};
 
+// Restaurer la session si déjà connecté
+if(playerKey){
+  document.getElementById("loginZone").style.display = "none";
+  document.getElementById("zoneJeu").style.display = "block";
 }
 
 async function countdown(){
-
-const zone=document.getElementById("zoneJeu");
-
-for(let i=3;i>=1;i--){
-
-zone.innerHTML=
-`<div class="countdown">${i}</div>`;
-
-await new Promise(r=>setTimeout(r,1000));
-
+  const zone = document.getElementById("zoneJeu");
+  for(let i=3; i>=1; i--){
+    zone.innerHTML = `<div class="countdown">${i}</div>`;
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  zone.innerHTML = `<div class="go">🚀 GO</div>`;
+  await new Promise(r => setTimeout(r, 1000));
 }
 
-zone.innerHTML=
-`<div class="go">🚀 GO</div>`;
+// Liste des joueurs
+onValue(ref(db, "joueurs"), (snapshot) => {
+  const data = snapshot.val();
+  let html = "";
+  let total = 0;
 
-await new Promise(r=>setTimeout(r,1000));
+  if(data){
+    Object.values(data).forEach(joueur => {
+      total++;
+      html += `<div class="joueur">✅ ${joueur.pseudo}</div>`;
+    });
+  }
 
-}
-
-onValue(ref(db,"joueurs"),(snapshot)=>{
-
-const data=snapshot.val();
-
-let html="";
-let total=0;
-
-if(data){
-
-Object.values(data).forEach(joueur=>{
-
-total++;
-
-html+=`
-<div class="joueur">
-✅ ${joueur.pseudo}
-</div>
-`;
-
+  const compteur = document.getElementById("compteur");
+  const liste = document.getElementById("liste");
+  if(compteur) compteur.innerHTML = `👥 ${total} joueur(s)`;
+  if(liste) liste.innerHTML = html;
 });
 
-}
+// Écoute de l'état de la partie
+onValue(ref(db, "partie"), async (snapshot) => {
+  const partie = snapshot.val();
+  if(!partie) return;
 
-const compteur=document.getElementById("compteur");
-const liste=document.getElementById("liste");
+  const zone = document.getElementById("zoneJeu");
+  if(!zone || zone.style.display === "none") return;
 
-if(compteur)
-compteur.innerHTML=`👥 ${total} joueur(s)`;
-
-if(liste)
-liste.innerHTML=html;
-
+  switch(partie.etat){
+    case "presentation":
+      zone.innerHTML = `
+        <h2>📖 Présentation</h2>
+        <p>3 manches</p>
+        <p>2 mini-jeux</p>
+        <p>4 jokers</p>
+      `;
+      break;
+    case "jokers":
+      zone.innerHTML = `
+        <h2>🎫 Les Jokers</h2>
+        <p>50/50</p>
+        <p>Double Point</p>
+        <p>Voleur</p>
+        <p>Bloque</p>
+      `;
+      break;
+    case "entrainement":
+      await countdown();
+      zone.innerHTML = `
+        <h2>🧪 Entraînement</h2>
+        <p>2 questions de démonstration</p>
+      `;
+      break;
+    case "manche1":
+      await countdown();
+      zone.innerHTML = `
+        <h2>🎯 Manche 1</h2>
+        <p>10 questions</p>
+        <p>+1 par bonne réponse</p>
+      `;
+      break;
+    case "pause":
+      zone.innerHTML = `<h1>⏸ PAUSE</h1>`;
+      break;
+    case "finale":
+      await countdown();
+      zone.innerHTML = `<h1>🏆 FINALE</h1>`;
+      break;
+    default:
+      zone.innerHTML = `
+        <h2>Salle d'attente</h2>
+        <div id="compteur"></div>
+        <div id="liste"></div>
+      `;
+  }
 });
-
-onValue(ref(db,"partie"),async(snapshot)=>{
-
-const partie=snapshot.val();
-
-if(!partie) return;
-
-const zone=document.getElementById("zoneJeu");
-
-switch(partie.etat){
-
-case "presentation":
-
-zone.innerHTML=`
-<h2>📖 Présentation</h2>
-<p>3 manches</p>
-<p>2 mini-jeux</p>
-<p>4 jokers</p>
-`;
-
-break;
-
-case "jokers":
-
-zone.innerHTML=`
-<h2>🎫 Les Jokers</h2>
-<p>50/50</p>
-<p>Double Point</p>
-<p>Voleur</p>
-<p>Bloque</p>
-`;
-
-break;
-
-case "entrainement":
-
-await countdown();
-
-zone.innerHTML=`
-<h2>🧪 Entraînement</h2>
-<p>2 questions de démonstration</p>
-`;
-
-break;
-
-case "manche1":
-
-await countdown();
-
-zone.innerHTML=`
-<h2>🎯 Manche 1</h2>
-<p>10 questions</p>
-<p>+1 par bonne réponse</p>
-`;
-
-break;
-
-case "pause":
-
-zone.innerHTML=`
-<h1>⏸ PAUSE</h1>
-`;
-
-break;
-
-case "finale":
-
-await countdown();
-
-zone.innerHTML=`
-<h1>🏆 FINALE</h1>
-`;
-
-break;
-
-}
-
-});
-
 </script>
-
 </body>
 </html>

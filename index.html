@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>🏆 Quiz Équipe</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
 body{font-family:Arial,sans-serif;background:linear-gradient(135deg,#141E30,#243B55);color:white;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:15px;margin:0;overflow:hidden;}
 .card{width:100%;max-width:800px;background:rgba(255,255,255,.08);padding:25px;border-radius:20px;text-align:center;position:relative;}
@@ -27,6 +29,7 @@ button:disabled{background:#64748b;cursor:not-allowed;}
 @keyframes sparkle{to{transform:translateY(-100px) scale(0);opacity:0;}}
 .result-page{font-size:1.1em;line-height:1.6;}
 .rank{background:rgba(255,255,255,.1);margin:8px 0;padding:10px;border-radius:10px;}
+canvas{max-width:100%;margin:15px auto;background:rgba(0,0,0,.3);border-radius:10px;}
 </style>
 </head>
 <body>
@@ -70,6 +73,9 @@ let answered = false;
 let timerInterval = null;
 let audioCtx = null;
 let ambientInterval = null;
+let currentQId = null;
+let allQuestions = {};
+let allJoueurs = [];
 
 function getAudio(){
   if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -219,7 +225,6 @@ window.repondre = async function(index){
   if(myData.blocked) document.getElementById("mainCard").classList.add("blocked");
 };
 
-let currentQId = null;
 function startTimer(duration, startTime){
   clearInterval(timerInterval);
   const timerEl = document.getElementById("timer");
@@ -275,6 +280,11 @@ onValue(ref(db, "partie"), async snap => {
     currentQId = partie.currentQuestion;
     const qSnap = await new Promise(r => onValue(ref(db, "questions/"+partie.currentQuestion), r, {onlyOnce:true}));
     currentQ = qSnap.val();
+    if(!currentQ){
+      // Try training
+      const tSnap = await new Promise(r => onValue(ref(db, "trainingQuestions/"+partie.currentQuestion), r, {onlyOnce:true}));
+      currentQ = tSnap.val();
+    }
     if(!currentQ) return;
     await update(ref(db, "joueurs/"+playerKey), {answeredCurrent:false, blocked:false});
 
@@ -310,20 +320,19 @@ onValue(ref(db, "partie"), async snap => {
 async function showResults(){
   const content = document.getElementById("content");
   const jSnap = await new Promise(r => onValue(ref(db,"joueurs"), r, {onlyOnce:true}));
-  const joueurs = Object.values(jSnap.val() || {});
+  allJoueurs = Object.values(jSnap.val() || {});
   const qSnap = await new Promise(r => onValue(ref(db,"questions"), r, {onlyOnce:true}));
-  const questions = qSnap.val() || {};
+  allQuestions = qSnap.val() || {};
 
-  // Rankings
-  const byCorrect = [...joueurs].sort((a,b)=>(b.correctCount||0)-(a.correctCount||0));
-  const byScore = [...joueurs].sort((a,b)=>(b.score||0)-(a.score||0));
-  const byJokers = [...joueurs].sort((a,b)=>{
+  const byCorrect = [...allJoueurs].sort((a,b)=>(b.correctCount||0)-(a.correctCount||0));
+  const byScore = [...allJoueurs].sort((a,b)=>(b.score||0)-(a.score||0));
+  const byJokers = [...allJoueurs].sort((a,b)=>{
     const ua = Object.values(a.jokersUsed||{}).reduce((s,n)=>s+n,0);
     const ub = Object.values(b.jokersUsed||{}).reduce((s,n)=>s+n,0);
     return ub - ua;
   });
-  const byTargeted = [...joueurs].sort((a,b)=>(b.targeted||0)-(a.targeted||0));
-  const byFair = [...joueurs].sort((a,b)=>{
+  const byTargeted = [...allJoueurs].sort((a,b)=>(b.targeted||0)-(a.targeted||0));
+  const byFair = [...allJoueurs].sort((a,b)=>{
     const fa = (a.correctCount||0) - (Object.values(a.jokersUsed||{}).reduce((s,n)=>s+n,0));
     const fb = (b.correctCount||0) - (Object.values(b.jokersUsed||{}).reduce((s,n)=>s+n,0));
     return fb - fa;
@@ -340,12 +349,14 @@ async function showResults(){
   let pageIndex = 0;
   function renderPage(){
     const p = pages[pageIndex];
-    let html = `<div class="result-page"><h2>${p.title}</h2>`;
+    let html = `<div class="result-page" id="resultContent"><h2>${p.title}</h2>`;
+    html += `<canvas id="chartCanvas" width="400" height="200"></canvas>`;
     p.list.slice(0,5).forEach((j,i) => {
       html += `<div class="rank">${i+1}. ${j.pseudo} — ${p.field(j)}</div>`;
     });
     html += `<button onclick="nextResultPage()">Page suivante</button></div>`;
     content.innerHTML = html;
+    setTimeout(() => drawChart(p.list.slice(0,5), p.field, p.title), 100);
   }
   window.nextResultPage = function(){
     pageIndex++;
@@ -354,37 +365,89 @@ async function showResults(){
   };
   renderPage();
 
+  function drawChart(list, field, title){
+    const ctx = document.getElementById("chartCanvas");
+    if(!ctx) return;
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: list.map(j => j.pseudo),
+        datasets: [{
+          label: title,
+          data: list.map(j => field(j)),
+          backgroundColor: '#3b82f6'
+        }]
+      },
+      options: {responsive:true, plugins:{legend:{display:false}}}
+    });
+  }
+
   async function showQuestionReport(){
-    let html = `<div class="result-page"><h2>📊 Compte-rendu des questions</h2>`;
-    for(const [qid, q] of Object.entries(questions)){
+    let html = `<div class="result-page" id="resultContent"><h2>📊 Compte-rendu des questions</h2>`;
+    html += `<canvas id="chartCanvas" width="400" height="200"></canvas>`;
+    const labels = [];
+    const data = [];
+    for(const [qid, q] of Object.entries(allQuestions)){
       let total = 0, correct = 0;
-      joueurs.forEach(j => {
+      allJoueurs.forEach(j => {
         if(j.answers && j.answers[qid]){
           total++;
           if(j.answers[qid].correct) correct++;
         }
       });
       const pct = total ? Math.round(correct/total*100) : 0;
+      labels.push(q.question.substring(0,30)+"...");
+      data.push(pct);
       html += `<div class="rank"><strong>${q.question}</strong><br>
         Bonne réponse : ${q.options[q.correct]}<br>
         Réussite : ${pct}% (${correct}/${total})</div>`;
     }
     html += `<button onclick="showPersonal()">Mon compte-rendu</button></div>`;
     content.innerHTML = html;
+    setTimeout(() => {
+      const ctx = document.getElementById("chartCanvas");
+      if(ctx) new Chart(ctx, {
+        type: 'bar',
+        data: {labels, datasets:[{label:'% réussite', data, backgroundColor:'#22c55e'}]},
+        options: {responsive:true, indexAxis:'y'}
+      });
+    }, 100);
   }
 
   window.showPersonal = function(){
     if(!myData) return;
-    let html = `<div class="result-page"><h2>📋 Mon compte-rendu</h2>
-      <p>Score : ${myData.score||0} | Bonnes : ${myData.correctCount||0} | Erreurs : ${myData.wrongCount||0}</p>`;
+    let html = `<div class="result-page" id="resultContent"><h2>📋 Mon compte-rendu</h2>
+      <p>Score : ${myData.score||0} | Bonnes : ${myData.correctCount||0} | Erreurs : ${myData.wrongCount||0}</p>
+      <canvas id="chartCanvas" width="400" height="150"></canvas>`;
     for(const [qid, ans] of Object.entries(myData.answers||{})){
-      const q = questions[qid];
+      const q = allQuestions[qid];
       if(!q) continue;
       html += `<div class="rank">${q.question}<br>
         Ma réponse : ${q.options[ans.selected]} ${ans.correct ? '✅' : '❌'}<br>
         Bonne : ${q.options[q.correct]}</div>`;
     }
+    html += `<button onclick="exportPDF()">📥 Exporter en PDF</button></div>`;
     content.innerHTML = html;
+    setTimeout(() => {
+      const ctx = document.getElementById("chartCanvas");
+      if(ctx) new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Bonnes', 'Erreurs'],
+          datasets: [{data: [myData.correctCount||0, myData.wrongCount||0], backgroundColor:['#22c55e','#ef4444']}]
+        }
+      });
+    }, 100);
+  };
+
+  window.exportPDF = function(){
+    const element = document.getElementById("resultContent");
+    html2pdf().from(element).set({
+      margin: 10,
+      filename: `compte-rendu-${myData.pseudo}.pdf`,
+      html2canvas: {scale: 2},
+      jsPDF: {unit: 'mm', format: 'a4', orientation: 'portrait'}
+    }).save();
   };
 }
 

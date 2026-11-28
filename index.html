@@ -3,90 +3,44 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>🏆 Quiz Équipe</title>
+<title>🏆 Quiz Équipe - Joueur</title>
 <style>
-body{
-  font-family:Arial,sans-serif;
-  background:linear-gradient(135deg,#141E30,#243B55);
-  color:white;
-  min-height:100vh;
-  display:flex;
-  justify-content:center;
-  align-items:center;
-  padding:20px;
-  margin:0;
-}
-.card{
-  width:100%;
-  max-width:700px;
-  background:rgba(255,255,255,.08);
-  padding:30px;
-  border-radius:20px;
-  text-align:center;
-}
-input,button{
-  width:100%;
-  padding:15px;
-  margin-top:10px;
-  border:none;
-  border-radius:10px;
-  font-size:16px;
-  box-sizing:border-box;
-}
-button{
-  cursor:pointer;
-  font-weight:bold;
-  background:#3b82f6;
-  color:white;
-}
-button:disabled{
-  background:#64748b;
-  cursor:not-allowed;
-}
-#zoneJeu{margin-top:20px;}
-.countdown{font-size:100px;font-weight:bold;color:#FFD700;}
-.go{font-size:80px;font-weight:bold;color:#22c55e;}
-.joueur{
-  background:rgba(255,255,255,.08);
-  padding:10px;
-  margin:5px 0;
-  border-radius:10px;
-}
-.error{color:#f87171;margin-top:10px;}
+body{font-family:Arial,sans-serif;background:linear-gradient(135deg,#141E30,#243B55);color:white;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:15px;margin:0;}
+.card{width:100%;max-width:800px;background:rgba(255,255,255,.08);padding:25px;border-radius:20px;text-align:center;}
+input,button{width:100%;padding:14px;margin-top:10px;border:none;border-radius:10px;font-size:16px;box-sizing:border-box;}
+button{cursor:pointer;font-weight:bold;background:#3b82f6;color:white;}
+button:disabled{background:#64748b;cursor:not-allowed;}
+.option{background:#1e293b;margin:8px 0;text-align:left;padding-left:20px;font-size:18px;}
+.option.correct{background:#22c55e;}
+.option.wrong{background:#ef4444;}
+.option.hidden{opacity:0.25;pointer-events:none;}
+.timer{font-size:48px;font-weight:bold;color:#FFD700;margin:10px 0;}
+.score{font-size:1.4em;margin:10px 0;color:#FFD700;}
+.jokers{display:flex;gap:8px;margin:15px 0;flex-wrap:wrap;}
+.jokers button{flex:1;min-width:110px;background:#8b5cf6;}
+.error{color:#f87171;}
 </style>
 </head>
 <body>
-
 <div class="card">
   <h1>🏆 QUIZ ÉQUIPE</h1>
-
-  <button id="sonBtn" onclick="toggleSon()">🔊 SON ON</button>
-
   <div id="loginZone">
     <input id="code" placeholder="Code de la partie" maxlength="10">
     <input id="pseudo" placeholder="Votre pseudo">
-    <button id="joinBtn" onclick="rejoindre()">🚀 REJOINDRE</button>
+    <button onclick="rejoindre()">🚀 REJOINDRE</button>
     <div id="error" class="error"></div>
   </div>
-
   <div id="zoneJeu" style="display:none;">
-    <h2>Salle d'attente</h2>
-    <div id="compteur"></div>
-    <div id="liste"></div>
+    <div class="score" id="scoreDisplay">Score : 0</div>
+    <div class="timer" id="timer"></div>
+    <div id="content"></div>
+    <div class="jokers" id="jokers"></div>
   </div>
 </div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
-import {
-  getDatabase,
-  ref,
-  push,
-  onValue,
-  query,
-  orderByChild,
-  equalTo
-} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
+import { getDatabase, ref, push, onValue, query, orderByChild, equalTo, update, set } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyC7EC2foSQEpdL1rseFaFL3PMHW_ATka2w",
@@ -97,156 +51,180 @@ const firebaseConfig = {
   messagingSenderId: "549952929289",
   appId: "1:549952929289:web:7839596d070cf4439042d8"
 };
-
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
-let son = true;
 let playerKey = localStorage.getItem("playerKey") || null;
-
-window.toggleSon = function(){
-  son = !son;
-  document.getElementById("sonBtn").innerHTML = son ? "🔊 SON ON" : "🔇 SON OFF";
-};
+let myData = null;
+let currentQ = null;
+let answered = false;
+let timerInterval = null;
 
 window.rejoindre = async function(){
   const code = document.getElementById("code").value.trim().toUpperCase();
   const pseudo = document.getElementById("pseudo").value.trim();
   const errorEl = document.getElementById("error");
   errorEl.textContent = "";
+  if(!code || !pseudo){ errorEl.textContent = "Code et pseudo requis"; return; }
 
-  if(!code || !pseudo){
-    errorEl.textContent = "Code et pseudo requis";
-    return;
-  }
-
-  // Vérifier le code de la partie
-  const partieSnap = await new Promise(resolve => {
-    onValue(ref(db, "partie"), resolve, {onlyOnce: true});
-  });
+  const partieSnap = await new Promise(r => onValue(ref(db,"partie"), r, {onlyOnce:true}));
   const partie = partieSnap.val();
-  if(!partie || !partie.code || partie.code.toUpperCase() !== code){
-    errorEl.textContent = "Code de partie invalide";
-    return;
-  }
+  if(!partie || !partie.code || partie.code.toUpperCase() !== code){ errorEl.textContent = "Code invalide"; return; }
 
-  // Vérifier doublon de pseudo
-  const joueursRef = ref(db, "joueurs");
-  const q = query(joueursRef, orderByChild("pseudo"), equalTo(pseudo));
-  const existing = await new Promise(resolve => {
-    onValue(q, resolve, {onlyOnce: true});
+  const q = query(ref(db,"joueurs"), orderByChild("pseudo"), equalTo(pseudo));
+  const existing = await new Promise(r => onValue(q, r, {onlyOnce:true}));
+  if(existing.exists()){ errorEl.textContent = "Pseudo déjà pris"; return; }
+
+  const newRef = await push(ref(db,"joueurs"), {
+    pseudo, score:0,
+    jokers:{fifty:true, double:true, voleur:true, bloque:true},
+    blocked:false, doubleActive:false, fiftyUsed:false
   });
-
-  if(existing.exists()){
-    errorEl.textContent = "Ce pseudo est déjà pris";
-    return;
-  }
-
-  // Ajouter le joueur
-  const newRef = await push(joueursRef, {
-    pseudo: pseudo,
-    score: 0,
-    joinedAt: Date.now()
-  });
-
   playerKey = newRef.key;
   localStorage.setItem("playerKey", playerKey);
-  localStorage.setItem("playerPseudo", pseudo);
-
   document.getElementById("loginZone").style.display = "none";
   document.getElementById("zoneJeu").style.display = "block";
 };
 
-// Restaurer la session si déjà connecté
 if(playerKey){
   document.getElementById("loginZone").style.display = "none";
   document.getElementById("zoneJeu").style.display = "block";
 }
 
-async function countdown(){
-  const zone = document.getElementById("zoneJeu");
-  for(let i=3; i>=1; i--){
-    zone.innerHTML = `<div class="countdown">${i}</div>`;
-    await new Promise(r => setTimeout(r, 1000));
+onValue(ref(db, "joueurs/" + playerKey), snap => {
+  myData = snap.val();
+  if(myData){
+    document.getElementById("scoreDisplay").textContent = `Score : ${myData.score || 0}`;
+    renderJokers();
   }
-  zone.innerHTML = `<div class="go">🚀 GO</div>`;
-  await new Promise(r => setTimeout(r, 1000));
-}
-
-// Liste des joueurs
-onValue(ref(db, "joueurs"), (snapshot) => {
-  const data = snapshot.val();
-  let html = "";
-  let total = 0;
-
-  if(data){
-    Object.values(data).forEach(joueur => {
-      total++;
-      html += `<div class="joueur">✅ ${joueur.pseudo}</div>`;
-    });
-  }
-
-  const compteur = document.getElementById("compteur");
-  const liste = document.getElementById("liste");
-  if(compteur) compteur.innerHTML = `👥 ${total} joueur(s)`;
-  if(liste) liste.innerHTML = html;
 });
 
-// Écoute de l'état de la partie
-onValue(ref(db, "partie"), async (snapshot) => {
-  const partie = snapshot.val();
-  if(!partie) return;
+function renderJokers(){
+  if(!myData) return;
+  const j = myData.jokers || {};
+  document.getElementById("jokers").innerHTML = `
+    <button ${!j.fifty ? 'disabled' : ''} onclick="useJoker('fifty')">✂️ 50/50</button>
+    <button ${!j.double ? 'disabled' : ''} onclick="useJoker('double')">✖️ Double</button>
+    <button ${!j.voleur ? 'disabled' : ''} onclick="useJoker('voleur')">🦹 Voleur</button>
+    <button ${!j.bloque ? 'disabled' : ''} onclick="useJoker('bloque')">🚫 Bloque</button>
+  `;
+}
 
-  const zone = document.getElementById("zoneJeu");
-  if(!zone || zone.style.display === "none") return;
-
-  switch(partie.etat){
-    case "presentation":
-      zone.innerHTML = `
-        <h2>📖 Présentation</h2>
-        <p>3 manches</p>
-        <p>2 mini-jeux</p>
-        <p>4 jokers</p>
-      `;
-      break;
-    case "jokers":
-      zone.innerHTML = `
-        <h2>🎫 Les Jokers</h2>
-        <p>50/50</p>
-        <p>Double Point</p>
-        <p>Voleur</p>
-        <p>Bloque</p>
-      `;
-      break;
-    case "entrainement":
-      await countdown();
-      zone.innerHTML = `
-        <h2>🧪 Entraînement</h2>
-        <p>2 questions de démonstration</p>
-      `;
-      break;
-    case "manche1":
-      await countdown();
-      zone.innerHTML = `
-        <h2>🎯 Manche 1</h2>
-        <p>10 questions</p>
-        <p>+1 par bonne réponse</p>
-      `;
-      break;
-    case "pause":
-      zone.innerHTML = `<h1>⏸ PAUSE</h1>`;
-      break;
-    case "finale":
-      await countdown();
-      zone.innerHTML = `<h1>🏆 FINALE</h1>`;
-      break;
-    default:
-      zone.innerHTML = `
-        <h2>Salle d'attente</h2>
-        <div id="compteur"></div>
-        <div id="liste"></div>
-      `;
+window.useJoker = async function(type){
+  if(!myData || !myData.jokers[type]) return;
+  if(type === "fifty"){
+    await update(ref(db, "joueurs/"+playerKey+"/jokers"), {fifty:false});
+    await update(ref(db, "joueurs/"+playerKey), {fiftyUsed:true});
+  } else if(type === "double"){
+    await update(ref(db, "joueurs/"+playerKey+"/jokers"), {double:false});
+    await update(ref(db, "joueurs/"+playerKey), {doubleActive:true});
+    alert("Double Point activé pour cette question !");
+  } else if(type === "voleur" || type === "bloque"){
+    const target = prompt("Pseudo de la cible :");
+    if(!target) return;
+    await update(ref(db, "joueurs/"+playerKey+"/jokers"), {[type]:false});
+    await set(ref(db, "actions/"+Date.now()), {from: myData.pseudo, type, target, playerKey});
   }
+};
+
+window.repondre = async function(index){
+  if(answered || !currentQ || (myData && myData.blocked)) return;
+  answered = true;
+  const correct = currentQ.correct === index;
+  let points = correct ? (myData.doubleActive ? 2 : 1) : 0;
+  if(correct){
+    await update(ref(db, "joueurs/"+playerKey), {
+      score: (myData.score || 0) + points,
+      doubleActive: false
+    });
+  }
+  document.querySelectorAll(".option").forEach((btn, i) => {
+    if(i === currentQ.correct) btn.classList.add("correct");
+    else if(i === index && !correct) btn.classList.add("wrong");
+    btn.disabled = true;
+  });
+};
+
+function startTimer(duration, startTime){
+  clearInterval(timerInterval);
+  const timerEl = document.getElementById("timer");
+  function update(){
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+    const remaining = Math.max(0, duration - elapsed);
+    timerEl.textContent = remaining > 0 ? remaining + "s" : "Temps écoulé";
+    if(remaining <= 0) clearInterval(timerInterval);
+  }
+  update();
+  timerInterval = setInterval(update, 500);
+}
+
+onValue(ref(db, "partie"), async snap => {
+  const partie = snap.val();
+  if(!partie) return;
+  const content = document.getElementById("content");
+  answered = false;
+  clearInterval(timerInterval);
+  document.getElementById("timer").textContent = "";
+
+  if(!partie.etat || partie.etat === "attente"){
+    content.innerHTML = `<h2>Salle d'attente</h2><p>En attente du démarrage de la manche...</p>`;
+    return;
+  }
+  if(partie.etat === "presentation"){
+    content.innerHTML = `<h2>📖 Présentation</h2><p>Les questions vont s'enchaîner automatiquement.</p>`;
+    return;
+  }
+  if(partie.etat === "jokers"){
+    content.innerHTML = `<h2>🎫 Jokers</h2><p>50/50 • Double Point • Voleur • Bloque</p>`;
+    return;
+  }
+  if(partie.etat === "question" && partie.currentQuestion){
+    const qSnap = await new Promise(r => onValue(ref(db, "questions/"+partie.currentQuestion), r, {onlyOnce:true}));
+    currentQ = qSnap.val();
+    if(!currentQ) return;
+
+    let optionsHtml = currentQ.options.map((opt, i) => 
+      `<button class="option" onclick="repondre(${i})">${opt}</button>`
+    ).join("");
+    content.innerHTML = `<h2>${currentQ.question}</h2>${optionsHtml}`;
+
+    if(partie.questionStart) startTimer(partie.duration || 25, partie.questionStart);
+
+    if(myData && myData.fiftyUsed){
+      const wrong = [0,1,2,3].filter(i => i !== currentQ.correct);
+      const toHide = wrong.sort(() => 0.5 - Math.random()).slice(0,2);
+      setTimeout(() => {
+        toHide.forEach(i => {
+          const btns = document.querySelectorAll(".option");
+          if(btns[i]) btns[i].classList.add("hidden");
+        });
+      }, 100);
+      await update(ref(db, "joueurs/"+playerKey), {fiftyUsed:false});
+    }
+  }
+  if(partie.etat === "reveal" && currentQ){
+    document.querySelectorAll(".option").forEach((btn, i) => {
+      if(i === currentQ.correct) btn.classList.add("correct");
+      btn.disabled = true;
+    });
+    content.innerHTML += `<h3 style="color:#22c55e">Bonne réponse : ${currentQ.options[currentQ.correct]}</h3>`;
+  }
+});
+
+onValue(ref(db, "actions"), snap => {
+  const actions = snap.val() || {};
+  Object.values(actions).forEach(act => {
+    if(act.target === myData?.pseudo && act.type === "bloque"){
+      update(ref(db, "joueurs/"+playerKey), {blocked:true});
+      alert("Vous avez été bloqué sur cette question !");
+    }
+    if(act.target === myData?.pseudo && act.type === "voleur"){
+      if((myData.score || 0) > 0){
+        update(ref(db, "joueurs/"+playerKey), {score: Math.max(0, myData.score - 1)});
+        alert("1 point vous a été volé !");
+      }
+    }
+  });
 });
 </script>
 </body>

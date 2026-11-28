@@ -41,7 +41,7 @@ textarea{height:160px;font-family:monospace;}
   <div class="card">
     <h2>👥 Joueurs</h2>
     <button onclick="rafraichirJoueurs()">🔄 Rafraîchir</button>
-    <div id="listeJoueurs">Chargement...</div>
+    <div id="listeJoueurs">Clique sur Rafraîchir</div>
     <button class="danger" onclick="effacerTous()">🗑️ Vider tous les joueurs</button>
   </div>
 </div>
@@ -342,8 +342,6 @@ onValue(ref(db,"joueurs"), snap => {
   });
   document.getElementById("listeJoueurs").innerHTML = html || "<p>Aucun joueur</p>";
 });
-
-setTimeout(() => window.rafraichirJoueurs(), 500);
 </script>
 </body>
 </html>

@@ -27,6 +27,7 @@ textarea{height:200px;font-family:monospace;}
 <div class="tabs">
   <button class="active" onclick="showTab('config')">⚙️ Configuration</button>
   <button onclick="showTab('questions')">📝 Questions</button>
+  <button onclick="showTab('training')">🧪 Entraînement</button>
   <button onclick="showTab('animation')">🎮 Animation</button>
 </div>
 
@@ -76,6 +77,25 @@ Autre question ?
     <button class="success" onclick="importerTXT()">Importer le paquet</button>
   </div>
   <div id="listeQuestions"></div>
+</div>
+
+<div id="training" class="tab">
+  <div class="card">
+    <h2>➕ Ajouter une question d'entraînement</h2>
+    <input id="tText" placeholder="Question">
+    <input id="topt0" placeholder="Réponse A">
+    <input id="topt1" placeholder="Réponse B">
+    <input id="topt2" placeholder="Réponse C">
+    <input id="topt3" placeholder="Réponse D">
+    <select id="tcorrect"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select>
+    <button class="success" onclick="ajouterTraining()">Ajouter</button>
+  </div>
+  <div class="card">
+    <h2>📥 Import TXT Entraînement</h2>
+    <textarea id="txtTraining" placeholder="Même format que les questions normales..."></textarea>
+    <button class="success" onclick="importerTraining()">Importer</button>
+  </div>
+  <div id="listeTraining"></div>
 </div>
 
 <div id="animation" class="tab">
@@ -133,7 +153,38 @@ window.definirCode = async function(){
   alert("Code enregistré");
 };
 
-window.ajouterQuestion = async function(){
+window.ajouterTraining = async function(){
+  const question = document.getElementById("tText").value.trim();
+  const options = [0,1,2,3].map(i => document.getElementById("topt"+i).value.trim());
+  const correct = parseInt(document.getElementById("tcorrect").value);
+  if(!question || options.some(o => !o)) return alert("Remplissez tout");
+  await push(ref(db,"trainingQuestions"), {question, options, correct});
+  document.getElementById("tText").value = "";
+  [0,1,2,3].forEach(i => document.getElementById("topt"+i).value = "");
+  alert("Question d'entraînement ajoutée !");
+};
+
+window.importerTraining = async function(){
+  const text = document.getElementById("txtTraining").value.trim();
+  if(!text) return;
+  const blocks = text.split(/\n\s*\n/);
+  let count = 0;
+  for(const block of blocks){
+    const lines = block.trim().split("\n").map(l => l.trim()).filter(Boolean);
+    if(lines.length < 6) continue;
+    const question = lines[0];
+    const options = lines.slice(1,5);
+    const correct = parseInt(lines[5]);
+    if(options.length === 4 && !isNaN(correct)){
+      await push(ref(db,"trainingQuestions"), {question, options, correct});
+      count++;
+    }
+  }
+  alert(count + " questions d'entraînement importées !");
+  document.getElementById("txtTraining").value = "";
+};
+
+window.supprimerTraining = async function(id){ if(confirm("Supprimer ?")) await remove(ref(db,"trainingQuestions/"+id)); };
   const question = document.getElementById("qText").value.trim();
   const options = [0,1,2,3].map(i => document.getElementById("opt"+i).value.trim());
   const correct = parseInt(document.getElementById("correct").value);
@@ -181,9 +232,11 @@ window.lancerResultats = async function(){
 
 window.lancerManche = async function(manche){
   clearTimeouts();
-  const qSnap = await new Promise(r => onValue(ref(db,"questions"), r, {onlyOnce:true}));
+  let source = "questions";
+  if(manche === "entrainement") source = "trainingQuestions";
+  const qSnap = await new Promise(r => onValue(ref(db, source), r, {onlyOnce:true}));
   const all = qSnap.val() || {};
-  currentQuestions = Object.entries(all).filter(([id,q]) => q.manche === manche).map(([id,q]) => ({id,...q}));
+  currentQuestions = Object.entries(all).map(([id,q]) => ({id,...q}));
   if(!currentQuestions.length) return alert("Aucune question pour " + manche);
   currentQuestions.sort(() => Math.random() - 0.5);
   currentIndex = 0;
@@ -258,7 +311,16 @@ onValue(ref(db,"partie"), snap => {
   if(d?.code && !document.getElementById("codeInput").value) document.getElementById("codeInput").value = d.code;
 });
 
-onValue(ref(db,"questions"), snap => {
+onValue(ref(db,"trainingQuestions"), snap => {
+  const data = snap.val() || {};
+  let html = "";
+  Object.entries(data).forEach(([id, q]) => {
+    html += `<div class="q-item"><strong>${q.question}</strong><br>
+      ${q.options.map((o,i)=>`${i===q.correct?'✅':'○'} ${o}`).join(" | ")}
+      <br><button class="danger" onclick="supprimerTraining('${id}')">Suppr</button></div>`;
+  });
+  document.getElementById("listeTraining").innerHTML = html || "<p>Aucune question d'entraînement</p>";
+});
   const data = snap.val() || {};
   let html = "";
   Object.entries(data).forEach(([id, q]) => {

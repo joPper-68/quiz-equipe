@@ -126,6 +126,14 @@ function showTab(id, btn){
   if(el) el.classList.add("active");
   if(btn) btn.classList.add("active");
 }
+
+// Fonctions d'import de secours (au cas où le module tarde)
+window.importerTXT = window.importerTXT || async function(){
+  alert("Firebase en cours de chargement, réessaie dans 2 secondes");
+};
+window.importerFichierTXT = window.importerFichierTXT || async function(){
+  alert("Firebase en cours de chargement, réessaie dans 2 secondes");
+};
 </script>
 
 <script type="module">

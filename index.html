@@ -107,13 +107,14 @@ function playTone(freq, duration=0.3, type="sine", vol=0.15){
 function playAmbient(){
   if(!son) return;
   stopAmbient();
-  const notes = [220, 247, 277, 330, 370]; // plus mystérieux
+  // Mélodie inspirée Hedwig (approximative)
+  const melody = [659, 784, 880, 784, 659, 587, 523, 587, 659, 784, 880, 1046];
   let i = 0;
   ambientInterval = setInterval(() => {
-    playTone(notes[i % notes.length], 1.8, "sine", 0.06);
-    if(i % 3 === 0) playTone(notes[i % notes.length] * 1.5, 1.2, "triangle", 0.03);
+    playTone(melody[i % melody.length], 0.9, "sine", 0.07);
+    if(i % 4 === 0) playTone(melody[i % melody.length] / 2, 1.4, "triangle", 0.04);
     i++;
-  }, 1600);
+  }, 900);
 }
 function playJingleVictory(){
   [523, 659, 784, 1046, 1319, 1568].forEach((f,i)=> setTimeout(()=>playTone(f, 0.35, "triangle", 0.2), i*140));

@@ -56,6 +56,7 @@ textarea{height:160px;font-family:monospace;}
     <input id="opt3" placeholder="Réponse D">
     <select id="correct"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select>
     <input id="manche" placeholder="Manche" value="1">
+    <input id="theme" placeholder="Thème (ex: elec, culture, sport...)" value="general">
     <button class="success" onclick="ajouterQuestion()">Ajouter</button>
   </div>
   <div class="card">
@@ -102,6 +103,10 @@ textarea{height:160px;font-family:monospace;}
   <div class="card">
     <h2>🎮 Animation</h2>
     <button class="success" onclick="lancerManche('entrainement')">🧪 Entraînement</button>
+    <div style="margin:10px 0;">
+      <label>Thème pour les manches :</label>
+      <select id="themeSelect"><option value="">Tous les thèmes</option></select>
+    </div>
     <button class="success" onclick="lancerManche('1')">🎯 Manche 1</button>
     <button class="success" onclick="lancerManche('2')">🎯 Manche 2</button>
     <button class="success" onclick="lancerFinale()">🏆 Finale spectaculaire</button>
@@ -188,12 +193,15 @@ window.importerJSON = async function(){
   }
   alert("Import terminé");
 };
+
+window.ajouterQuestion = async function(){
   const question = document.getElementById("qText").value.trim();
   const options = [0,1,2,3].map(i => document.getElementById("opt"+i).value.trim());
   const correct = parseInt(document.getElementById("correct").value);
   const manche = document.getElementById("manche").value.trim() || "1";
+  const theme = document.getElementById("theme").value.trim().toLowerCase() || "general";
   if(!question || options.some(o => !o)) return alert("Remplissez tout");
-  await push(ref(db,"questions"), {question, options, correct, manche});
+  await push(ref(db,"questions"), {question, options, correct, manche, theme});
   document.getElementById("qText").value = "";
   [0,1,2,3].forEach(i => document.getElementById("opt"+i).value = "");
   alert("Ajoutée !");
@@ -211,7 +219,8 @@ window.importerTXT = async function(){
       question: lines[0],
       options: lines.slice(1,5),
       correct: parseInt(lines[5]),
-      manche: lines[6]
+      manche: lines[6] || "1",
+      theme: (lines[7] || "general").toLowerCase()
     });
     count++;
   }
@@ -270,15 +279,16 @@ window.lancerManche = async function(manche){
   const source = manche === "entrainement" ? "trainingQuestions" : "questions";
   const qSnap = await new Promise(r => onValue(ref(db, source), r, {onlyOnce:true}));
   const all = qSnap.val() || {};
+  const selectedTheme = document.getElementById("themeSelect")?.value || "";
   let list = Object.entries(all)
-    .filter(([id,q]) => manche === "entrainement" || q.manche === manche)
+    .filter(([id,q]) => (manche === "entrainement" || q.manche === manche) && (!selectedTheme || q.theme === selectedTheme))
     .map(([id,q]) => ({id,...q}));
-  if(!list.length) return alert("Aucune question");
+  if(!list.length) return alert("Aucune question pour ce thème / manche");
   list.sort(() => Math.random() - 0.5);
   const max = manche === "entrainement" ? 5 : 10;
   currentQuestions = list.slice(0, max);
   currentIndex = 0;
-  document.getElementById("status").innerHTML = `Manche ${manche} : ${currentQuestions.length} questions`;
+  document.getElementById("status").innerHTML = `Manche ${manche} ${selectedTheme ? '('+selectedTheme+')' : ''} : ${currentQuestions.length} questions`;
   nextQuestion();
 };
 
@@ -359,13 +369,21 @@ onValue(ref(db,"partie"), snap => {
 
 onValue(ref(db,"questions"), snap => {
   const data = snap.val() || {};
+  const themes = new Set();
   let html = "";
   Object.entries(data).forEach(([id, q]) => {
-    html += `<div class="q-item"><strong>${q.question}</strong> <small>(M${q.manche})</small><br>
+    themes.add(q.theme || "general");
+    html += `<div class="q-item"><strong>${q.question}</strong> <small>(M${q.manche} | ${q.theme||'general'})</small><br>
       ${q.options.map((o,i)=>`${i===q.correct?'✅':'○'} ${o}`).join(" | ")}
       <br><button class="danger" onclick="supprimerQuestion('${id}')">Suppr</button></div>`;
   });
   document.getElementById("listeQuestions").innerHTML = html || "<p>Aucune question</p>";
+  const sel = document.getElementById("themeSelect");
+  if(sel){
+    const current = sel.value;
+    sel.innerHTML = `<option value="">Tous les thèmes</option>` + [...themes].sort().map(t => `<option value="${t}">${t}</option>`).join("");
+    sel.value = current;
+  }
 });
 
 onValue(ref(db,"trainingQuestions"), snap => {

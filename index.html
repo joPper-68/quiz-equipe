@@ -83,7 +83,7 @@ window.toggleSon = function(){
   son = !son;
   localStorage.setItem("son", son);
   document.getElementById("sonBtn").innerHTML = son ? "🔊 SON ON" : "🔇 SON OFF";
-  if(!son) stopAmbient();
+  if(!son && typeof stopAmbient === "function") stopAmbient();
 };
 document.getElementById("sonBtn").innerHTML = son ? "🔊 SON ON" : "🔇 SON OFF";
 
@@ -188,10 +188,10 @@ onValue(ref(db, "joueurs/" + playerKey), snap => {
   }
 });
 
-function renderJokers(){
+function renderJokers(forceShow = false){
   if(!myData) return;
   const j = myData.jokers || {};
-  const canUse = true; // Jokers utilisables pendant la question (entraînement et partie)
+  const canUse = forceShow;
   document.getElementById("jokers").innerHTML = `
     <button ${!j.fifty || !canUse ? 'disabled' : ''} onclick="useJoker('fifty')">✂️ 50/50</button>
     <button ${!j.double || !canUse ? 'disabled' : ''} onclick="useJoker('double')">✖️ Double</button>
@@ -322,7 +322,7 @@ onValue(ref(db, "partie"), async snap => {
     ).join("");
     content.innerHTML = `<h2>${currentQ.question}</h2>${optionsHtml}`;
     if(partie.questionStart) startTimer(partie.duration || 25, partie.questionStart);
-    // Plus de playGo() à chaque question
+    renderJokers(false); // Jokers désactivés pendant la question
 
     if(myData && myData.fiftyUsed){
       const wrong = [0,1,2,3].filter(i => i !== currentQ.correct);

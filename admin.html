@@ -6,8 +6,8 @@
 <title>🏆 Admin Quiz</title>
 <style>
 body{font-family:Arial,sans-serif;background:#0f172a;color:white;padding:20px;margin:0;}
-.tabs{display:flex;gap:10px;margin-bottom:20px;}
-.tabs button{flex:1;padding:14px;background:#1e293b;border:none;border-radius:10px;color:white;font-weight:bold;cursor:pointer;}
+.tabs{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;}
+.tabs button{flex:1;min-width:140px;padding:14px;background:#1e293b;border:none;border-radius:10px;color:white;font-weight:bold;cursor:pointer;}
 .tabs button.active{background:#3b82f6;}
 .tab{display:none;}
 .tab.active{display:block;}
@@ -17,7 +17,7 @@ button.danger{background:#ef4444;}
 button.success{background:#22c55e;}
 button.warn{background:#f59e0b;}
 input,select,textarea{width:100%;padding:10px;margin:6px 0;border:none;border-radius:8px;box-sizing:border-box;}
-textarea{height:200px;font-family:monospace;}
+textarea{height:180px;font-family:monospace;}
 .joueur{background:rgba(255,255,255,.1);padding:10px;margin:5px 0;border-radius:8px;display:flex;justify-content:space-between;}
 .q-item{background:rgba(255,255,255,.06);padding:12px;margin:8px 0;border-radius:10px;}
 </style>
@@ -25,10 +25,10 @@ textarea{height:200px;font-family:monospace;}
 <body>
 <h1>🏆 ADMIN QUIZ</h1>
 <div class="tabs">
-  <button class="active" onclick="showTab('config')">⚙️ Configuration</button>
-  <button onclick="showTab('questions')">📝 Questions</button>
-  <button onclick="showTab('training')">🧪 Entraînement</button>
-  <button onclick="showTab('animation')">🎮 Animation</button>
+  <button class="active" onclick="showTab('config', this)">⚙️ Configuration</button>
+  <button onclick="showTab('questions', this)">📝 Questions</button>
+  <button onclick="showTab('training', this)">🧪 Entraînement</button>
+  <button onclick="showTab('animation', this)">🎮 Animation</button>
 </div>
 
 <div id="config" class="tab active">
@@ -58,30 +58,17 @@ textarea{height:200px;font-family:monospace;}
     <button class="success" onclick="ajouterQuestion()">Ajouter</button>
   </div>
   <div class="card">
-    <h2>📥 Import TXT (plusieurs questions)</h2>
-    <p>Format : une question par bloc, séparée par une ligne vide.<br>
-    Ligne 1 = question<br>
-    Lignes 2-5 = A B C D<br>
-    Ligne 6 = index correct (0-3)<br>
-    Ligne 7 = manche</p>
-    <textarea id="txtImport" placeholder="Quelle est la capitale de la France ?
-Paris
-Londres
-Berlin
-Madrid
-0
-1
-
-Autre question ?
-..."></textarea>
-    <button class="success" onclick="importerTXT()">Importer le paquet</button>
+    <h2>📥 Import TXT</h2>
+    <p>Format : question<br>A<br>B<br>C<br>D<br>0<br>1<br><br>(ligne vide entre chaque question)</p>
+    <textarea id="txtImport"></textarea>
+    <button class="success" onclick="importerTXT()">Importer</button>
   </div>
   <div id="listeQuestions"></div>
 </div>
 
 <div id="training" class="tab">
   <div class="card">
-    <h2>➕ Ajouter une question d'entraînement</h2>
+    <h2>➕ Question d'entraînement</h2>
     <input id="tText" placeholder="Question">
     <input id="topt0" placeholder="Réponse A">
     <input id="topt1" placeholder="Réponse B">
@@ -92,7 +79,7 @@ Autre question ?
   </div>
   <div class="card">
     <h2>📥 Import TXT Entraînement</h2>
-    <textarea id="txtTraining" placeholder="Même format que les questions normales..."></textarea>
+    <textarea id="txtTraining"></textarea>
     <button class="success" onclick="importerTraining()">Importer</button>
   </div>
   <div id="listeTraining"></div>
@@ -100,14 +87,13 @@ Autre question ?
 
 <div id="animation" class="tab">
   <div class="card">
-    <h2>🎮 Lancer une manche (automatique)</h2>
-    <p>25 secondes par question. S'arrête plus tôt si tout le monde a répondu.</p>
+    <h2>🎮 Animation</h2>
     <button class="success" onclick="lancerManche('entrainement')">🧪 Entraînement</button>
     <button class="success" onclick="lancerManche('1')">🎯 Manche 1</button>
     <button class="success" onclick="lancerManche('2')">🎯 Manche 2</button>
     <button class="success" onclick="lancerFinale()">🏆 Finale spectaculaire</button>
     <button class="warn" onclick="stopManche()">⏹ Stop / Retour inscription</button>
-    <button onclick="lancerResultats()">📊 Afficher les résultats</button>
+    <button onclick="lancerResultats()">📊 Résultats</button>
     <div id="status"></div>
   </div>
 </div>
@@ -135,56 +121,27 @@ let currentIndex = 0;
 let questionTimeout = null;
 let revealTimeout = null;
 
-window.showTab = function(id){
+window.showTab = function(id, btn){
   document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
   document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("active"));
   document.getElementById(id).classList.add("active");
-  event.target.classList.add("active");
+  if(btn) btn.classList.add("active");
 };
 
-async function getCurrentPartie(){ return new Promise(r => onValue(ref(db,"partie"), s => r(s.val()||{}), {onlyOnce:true})); }
-async function getCode(){ const p = await getCurrentPartie(); return p.code || document.getElementById("codeInput").value.trim().toUpperCase() || ""; }
+async function getCode(){
+  const p = await new Promise(r => onValue(ref(db,"partie"), s => r(s.val()||{}), {onlyOnce:true}));
+  return p.code || document.getElementById("codeInput").value.trim().toUpperCase() || "";
+}
 
 window.definirCode = async function(){
   const code = document.getElementById("codeInput").value.trim().toUpperCase();
   if(!code) return alert("Entrez un code");
-  const current = await getCurrentPartie();
+  const current = await new Promise(r => onValue(ref(db,"partie"), s => r(s.val()||{}), {onlyOnce:true}));
   await set(ref(db,"partie"), {...current, code});
   alert("Code enregistré");
 };
 
-window.ajouterTraining = async function(){
-  const question = document.getElementById("tText").value.trim();
-  const options = [0,1,2,3].map(i => document.getElementById("topt"+i).value.trim());
-  const correct = parseInt(document.getElementById("tcorrect").value);
-  if(!question || options.some(o => !o)) return alert("Remplissez tout");
-  await push(ref(db,"trainingQuestions"), {question, options, correct});
-  document.getElementById("tText").value = "";
-  [0,1,2,3].forEach(i => document.getElementById("topt"+i).value = "");
-  alert("Question d'entraînement ajoutée !");
-};
-
-window.importerTraining = async function(){
-  const text = document.getElementById("txtTraining").value.trim();
-  if(!text) return;
-  const blocks = text.split(/\n\s*\n/);
-  let count = 0;
-  for(const block of blocks){
-    const lines = block.trim().split("\n").map(l => l.trim()).filter(Boolean);
-    if(lines.length < 6) continue;
-    const question = lines[0];
-    const options = lines.slice(1,5);
-    const correct = parseInt(lines[5]);
-    if(options.length === 4 && !isNaN(correct)){
-      await push(ref(db,"trainingQuestions"), {question, options, correct});
-      count++;
-    }
-  }
-  alert(count + " questions d'entraînement importées !");
-  document.getElementById("txtTraining").value = "";
-};
-
-window.supprimerTraining = async function(id){ if(confirm("Supprimer ?")) await remove(ref(db,"trainingQuestions/"+id)); };
+window.ajouterQuestion = async function(){
   const question = document.getElementById("qText").value.trim();
   const options = [0,1,2,3].map(i => document.getElementById("opt"+i).value.trim());
   const correct = parseInt(document.getElementById("correct").value);
@@ -204,44 +161,75 @@ window.importerTXT = async function(){
   for(const block of blocks){
     const lines = block.trim().split("\n").map(l => l.trim()).filter(Boolean);
     if(lines.length < 7) continue;
-    const question = lines[0];
-    const options = lines.slice(1,5);
-    const correct = parseInt(lines[5]);
-    const manche = lines[6];
-    if(options.length === 4 && !isNaN(correct)){
-      await push(ref(db,"questions"), {question, options, correct, manche});
-      count++;
-    }
+    await push(ref(db,"questions"), {
+      question: lines[0],
+      options: lines.slice(1,5),
+      correct: parseInt(lines[5]),
+      manche: lines[6]
+    });
+    count++;
   }
-  alert(count + " questions importées !");
+  alert(count + " questions importées");
   document.getElementById("txtImport").value = "";
 };
 
-window.supprimerQuestion = async function(id){ if(confirm("Supprimer ?")) await remove(ref(db,"questions/"+id)); };
-window.effacerJoueur = async function(key){ if(confirm("Supprimer ?")) await remove(ref(db,"joueurs/"+key)); };
-window.effacerTous = async function(){ if(confirm("Tout vider ?")) await remove(ref(db,"joueurs")); };
-
-window.lancerFinale = async function(){
-  await set(ref(db,"partie"), {etat:"finale_start", code: await getCode(), trigger:Date.now()});
-  setTimeout(() => lancerManche('finale'), 5000);
+window.ajouterTraining = async function(){
+  const question = document.getElementById("tText").value.trim();
+  const options = [0,1,2,3].map(i => document.getElementById("topt"+i).value.trim());
+  const correct = parseInt(document.getElementById("tcorrect").value);
+  if(!question || options.some(o => !o)) return alert("Remplissez tout");
+  await push(ref(db,"trainingQuestions"), {question, options, correct});
+  document.getElementById("tText").value = "";
+  [0,1,2,3].forEach(i => document.getElementById("topt"+i).value = "");
+  alert("Ajoutée !");
 };
 
-window.lancerResultats = async function(){
-  await set(ref(db,"partie"), {etat:"results", code: await getCode(), trigger:Date.now()});
+window.importerTraining = async function(){
+  const text = document.getElementById("txtTraining").value.trim();
+  if(!text) return;
+  const blocks = text.split(/\n\s*\n/);
+  let count = 0;
+  for(const block of blocks){
+    const lines = block.trim().split("\n").map(l => l.trim()).filter(Boolean);
+    if(lines.length < 6) continue;
+    await push(ref(db,"trainingQuestions"), {
+      question: lines[0],
+      options: lines.slice(1,5),
+      correct: parseInt(lines[5])
+    });
+    count++;
+  }
+  alert(count + " questions d'entraînement importées");
+  document.getElementById("txtTraining").value = "";
 };
+
+window.supprimerQuestion = async id => { if(confirm("Supprimer ?")) await remove(ref(db,"questions/"+id)); };
+window.supprimerTraining = async id => { if(confirm("Supprimer ?")) await remove(ref(db,"trainingQuestions/"+id)); };
+window.effacerJoueur = async key => { if(confirm("Supprimer ?")) await remove(ref(db,"joueurs/"+key)); };
+window.effacerTous = async () => { if(confirm("Tout vider ?")) await remove(ref(db,"joueurs")); };
 
 window.lancerManche = async function(manche){
   clearTimeouts();
-  let source = "questions";
-  if(manche === "entrainement") source = "trainingQuestions";
+  const source = manche === "entrainement" ? "trainingQuestions" : "questions";
   const qSnap = await new Promise(r => onValue(ref(db, source), r, {onlyOnce:true}));
   const all = qSnap.val() || {};
-  currentQuestions = Object.entries(all).map(([id,q]) => ({id,...q}));
-  if(!currentQuestions.length) return alert("Aucune question pour " + manche);
+  currentQuestions = Object.entries(all)
+    .filter(([id,q]) => manche === "entrainement" || q.manche === manche)
+    .map(([id,q]) => ({id,...q}));
+  if(!currentQuestions.length) return alert("Aucune question");
   currentQuestions.sort(() => Math.random() - 0.5);
   currentIndex = 0;
   document.getElementById("status").innerHTML = `Manche ${manche} : ${currentQuestions.length} questions`;
   nextQuestion();
+};
+
+window.lancerFinale = async function(){
+  await set(ref(db,"partie"), {etat:"finale_start", code: await getCode(), trigger:Date.now()});
+  setTimeout(() => lancerManche("finale"), 5000);
+};
+
+window.lancerResultats = async function(){
+  await set(ref(db,"partie"), {etat:"results", code: await getCode(), trigger:Date.now()});
 };
 
 async function nextQuestion(){
@@ -261,14 +249,12 @@ async function nextQuestion(){
     trigger: Date.now()
   });
 
-  // Reset answered flags
   const jSnap = await new Promise(r => onValue(ref(db,"joueurs"), r, {onlyOnce:true}));
   const joueurs = jSnap.val() || {};
   for(const key of Object.keys(joueurs)){
     await update(ref(db,"joueurs/"+key), {answeredCurrent:false});
   }
 
-  // Check early end
   const checkEarly = setInterval(async () => {
     const j2 = await new Promise(r => onValue(ref(db,"joueurs"), r, {onlyOnce:true}));
     const allJ = j2.val() || {};
@@ -311,6 +297,17 @@ onValue(ref(db,"partie"), snap => {
   if(d?.code && !document.getElementById("codeInput").value) document.getElementById("codeInput").value = d.code;
 });
 
+onValue(ref(db,"questions"), snap => {
+  const data = snap.val() || {};
+  let html = "";
+  Object.entries(data).forEach(([id, q]) => {
+    html += `<div class="q-item"><strong>${q.question}</strong> <small>(M${q.manche})</small><br>
+      ${q.options.map((o,i)=>`${i===q.correct?'✅':'○'} ${o}`).join(" | ")}
+      <br><button class="danger" onclick="supprimerQuestion('${id}')">Suppr</button></div>`;
+  });
+  document.getElementById("listeQuestions").innerHTML = html || "<p>Aucune question</p>";
+});
+
 onValue(ref(db,"trainingQuestions"), snap => {
   const data = snap.val() || {};
   let html = "";
@@ -320,15 +317,6 @@ onValue(ref(db,"trainingQuestions"), snap => {
       <br><button class="danger" onclick="supprimerTraining('${id}')">Suppr</button></div>`;
   });
   document.getElementById("listeTraining").innerHTML = html || "<p>Aucune question d'entraînement</p>";
-});
-  const data = snap.val() || {};
-  let html = "";
-  Object.entries(data).forEach(([id, q]) => {
-    html += `<div class="q-item"><strong>${q.question}</strong> <small>(M${q.manche})</small><br>
-      ${q.options.map((o,i)=>`${i===q.correct?'✅':'○'} ${o}`).join(" | ")}
-      <br><button class="danger" onclick="supprimerQuestion('${id}')">Suppr</button></div>`;
-  });
-  document.getElementById("listeQuestions").innerHTML = html || "<p>Aucune question</p>";
 });
 
 onValue(ref(db,"joueurs"), snap => {

@@ -2,80 +2,296 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>Firebase Test</title>
+
+<title>🏆 Quiz Equipe</title>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial,sans-serif;
+}
+
+body{
+
+background:linear-gradient(
+135deg,
+#141E30,
+#243B55
+);
+
+min-height:100vh;
+
+display:flex;
+justify-content:center;
+align-items:center;
+
+color:white;
+}
+
+.card{
+
+background:rgba(255,255,255,0.08);
+
+backdrop-filter:blur(8px);
+
+padding:40px;
+
+border-radius:20px;
+
+width:90%;
+max-width:600px;
+
+box-shadow:0 0 30px rgba(0,0,0,0.3);
+
+text-align:center;
+
+}
+
+h1{
+
+font-size:48px;
+
+margin-bottom:10px;
+
+}
+
+.subtitle{
+
+opacity:0.8;
+
+margin-bottom:30px;
+
+}
+
+input{
+
+width:100%;
+
+padding:15px;
+
+border:none;
+
+border-radius:10px;
+
+font-size:18px;
+
+margin-bottom:20px;
+
+}
+
+button{
+
+width:100%;
+
+padding:15px;
+
+border:none;
+
+border-radius:10px;
+
+font-size:20px;
+
+font-weight:bold;
+
+cursor:pointer;
+
+background:#FFD700;
+
+color:black;
+
+transition:0.3s;
+
+}
+
+button:hover{
+
+transform:scale(1.03);
+
+}
+
+.info{
+
+margin-top:30px;
+
+padding:15px;
+
+background:rgba(255,255,255,0.05);
+
+border-radius:10px;
+
+}
+
+#liste{
+
+margin-top:20px;
+
+}
+
+.joueur{
+
+background:rgba(255,255,255,0.08);
+
+padding:12px;
+
+margin-bottom:10px;
+
+border-radius:10px;
+
+}
+
+.compteur{
+
+font-size:24px;
+
+margin-top:20px;
+
+color:#FFD700;
+
+}
+
+</style>
+
 </head>
 
 <body>
 
-<h1>Firebase Test</h1>
+<div class="card">
 
-<input id="pseudo" placeholder="Pseudo">
-<button onclick="ajouter()">Ajouter</button>
+<h1>🏆 QUIZ ÉQUIPE</h1>
 
-<h2>Joueurs</h2>
+<div class="subtitle">
+Culture • Rapidité • Stratégie
+</div>
+
+<input
+id="pseudo"
+placeholder="Entrez votre pseudo">
+
+<button onclick="ajouter()">
+🚀 REJOINDRE LA PARTIE
+</button>
+
+<div class="compteur" id="nb">
+0 joueur connecté
+</div>
+
 <div id="liste"></div>
+
+<div class="info">
+
+🎫 50/50
+
+⚡ Double Point
+
+🦹 Voleur
+
+🚫 Bloque
+
+<br><br>
+
+Préparez-vous à affronter les autres joueurs !
+
+</div>
+
+</div>
 
 <script type="module">
 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 
 import {
-  getDatabase,
-  ref,
-  push,
-  onValue
-} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
+getDatabase,
+ref,
+push,
+onValue
+}
+from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyC7EC2foSQEpdL1rseFaFL3PMHW_ATka2w",
-  authDomain: "quiz-equipe.firebaseapp.com",
-  databaseURL: "https://quiz-equipe-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId: "quiz-equipe",
-  storageBucket: "quiz-equipe.firebasestorage.app",
-  messagingSenderId: "549952929289",
-  appId: "1:549952929289:web:7839596d070cf4439042d8"
+
+apiKey: "AIzaSyC7EC2foSQEpdL1rseFaFL3PMHW_ATka2w",
+
+authDomain: "quiz-equipe.firebaseapp.com",
+
+databaseURL:
+"https://quiz-equipe-default-rtdb.europe-west1.firebasedatabase.app",
+
+projectId: "quiz-equipe",
+
+storageBucket:
+"quiz-equipe.firebasestorage.app",
+
+messagingSenderId:
+"549952929289",
+
+appId:
+"1:549952929289:web:7839596d070cf4439042d8"
+
 };
 
 const app = initializeApp(firebaseConfig);
+
 const db = getDatabase(app);
 
 window.ajouter = async function(){
 
-  const pseudo = document.getElementById("pseudo").value;
+const pseudo =
+document.getElementById('pseudo').value;
 
-  if(!pseudo) return;
+if(!pseudo) return;
 
-  await push(
-    ref(db,"joueurs"),
-    {
-      pseudo:pseudo,
-      date:Date.now()
-    }
-  );
+await push(
+ref(db,"joueurs"),
+{
+pseudo:pseudo,
+date:Date.now()
+}
+);
+
+document.getElementById('pseudo').value='';
 
 }
 
 onValue(
-  ref(db,"joueurs"),
-  (snapshot)=>{
 
-    let html = "";
+ref(db,"joueurs"),
 
-    const data = snapshot.val();
+(snapshot)=>{
 
-    if(data){
+let html='';
 
-      Object.values(data).forEach(joueur=>{
+let total=0;
 
-        html += `<div>${joueur.pseudo}</div>`;
+const data=snapshot.val();
 
-      });
+if(data){
 
-    }
+Object.values(data).forEach(joueur=>{
 
-    document.getElementById("liste").innerHTML = html;
+total++;
 
-  }
+html += `
+<div class="joueur">
+✅ ${joueur.pseudo}
+</div>
+`;
+
+});
+
+}
+
+document.getElementById('liste').innerHTML =
+html;
+
+document.getElementById('nb').innerHTML =
+`👥 ${total} joueur(s) connecté(s)`;
+
+}
+
 );
 
 </script>

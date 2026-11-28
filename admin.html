@@ -328,14 +328,26 @@ async function nextQuestion(){
   const q = currentQuestions[currentIndex];
   const start = Date.now();
   await set(ref(db,"partie"), {
-    etat: "question",
+    etat: "jokers",
     currentQuestion: q.id,
     questionStart: start,
-    duration: DURATION,
+    duration: 3,
     code: await getCode(),
     trigger: Date.now(),
     mode: manche === "entrainement" ? "entrainement" : "normal"
   });
+
+  setTimeout(async () => {
+    await set(ref(db,"partie"), {
+      etat: "question",
+      currentQuestion: q.id,
+      questionStart: Date.now(),
+      duration: DURATION,
+      code: await getCode(),
+      trigger: Date.now(),
+      mode: manche === "entrainement" ? "entrainement" : "normal"
+    });
+  }, 3000);
 
   const jSnap = await new Promise(r => onValue(ref(db,"joueurs"), r, {onlyOnce:true}));
   const joueurs = jSnap.val() || {};

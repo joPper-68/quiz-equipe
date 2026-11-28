@@ -34,6 +34,7 @@ canvas{max-width:100%;margin:15px auto;background:rgba(0,0,0,.3);border-radius:1
 </head>
 <body>
 <div class="card" id="mainCard">
+  <button id="sonBtn" onclick="toggleSon()" style="position:absolute;top:15px;right:15px;width:auto;padding:8px 14px;background:#334155;z-index:10;">🔊 SON ON</button>
   <h1>🏆 QUIZ ÉQUIPE</h1>
   <div id="loginZone">
     <input id="code" placeholder="Code de la partie" maxlength="10">
@@ -77,11 +78,27 @@ let currentQId = null;
 let allQuestions = {};
 let allJoueurs = [];
 
+let son = localStorage.getItem("son") !== "false";
+
+window.toggleSon = function(){
+  son = !son;
+  localStorage.setItem("son", son);
+  document.getElementById("sonBtn").innerHTML = son ? "🔊 SON ON" : "🔇 SON OFF";
+  if(!son) stopAmbient();
+};
+
+// Appliquer l'état au chargement
+setTimeout(() => {
+  const btn = document.getElementById("sonBtn");
+  if(btn) btn.innerHTML = son ? "🔊 SON ON" : "🔇 SON OFF";
+}, 100);
+
 function getAudio(){
   if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   return audioCtx;
 }
 function playTone(freq, duration=0.3, type="sine", vol=0.15){
+  if(!son) return;
   try{
     const ctx = getAudio();
     const osc = ctx.createOscillator();
@@ -94,6 +111,7 @@ function playTone(freq, duration=0.3, type="sine", vol=0.15){
   }catch(e){}
 }
 function playAmbient(){
+  if(!son) return;
   stopAmbient();
   const notes = [220, 247, 262, 294];
   let i = 0;

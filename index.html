@@ -2,89 +2,81 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>Quiz Room</title>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-<style>
-body{
-font-family:Arial,sans-serif;
-max-width:700px;
-margin:auto;
-padding:20px;
-}
-
-input,button{
-padding:10px;
-margin:5px;
-}
-</style>
+<title>Firebase Test</title>
 </head>
 
 <body>
 
-<h1>Quiz Room</h1>
+<h1>Firebase Test</h1>
 
-<input id="pseudo" placeholder="Votre pseudo">
-<button onclick="rejoindre()">Rejoindre</button>
+<input id="pseudo" placeholder="Pseudo">
+<button onclick="ajouter()">Ajouter</button>
 
-<h2>Joueurs connectés</h2>
+<h2>Joueurs</h2>
+<div id="liste"></div>
 
-<div id="joueurs"></div>
+<script type="module">
 
-<script>
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
 
-const SUPABASE_URL = 'https://dybvmonikfmhqzrbqzcj.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_tgDsBhIXdGFkOFyMv-9lMA_IVweMAhZ';
+import {
+  getDatabase,
+  ref,
+  push,
+  onValue
+} from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
 
-const client = supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
+const firebaseConfig = {
+  apiKey: "AIzaSyC7EC2foSQEpdL1rseFaFL3PMHW_ATka2w",
+  authDomain: "quiz-equipe.firebaseapp.com",
+  databaseURL: "https://quiz-equipe-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "quiz-equipe",
+  storageBucket: "quiz-equipe.firebasestorage.app",
+  messagingSenderId: "549952929289",
+  appId: "1:549952929289:web:7839596d070cf4439042d8"
+};
 
-async function rejoindre() {
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
 
-  const pseudo = document.getElementById('pseudo').value;
+window.ajouter = async function(){
 
-  if (!pseudo) return;
+  const pseudo = document.getElementById("pseudo").value;
 
-  const result = await client
-    .from('joueurs')
-    .insert([
-      {
-        pseudo: pseudo
-      }
-    ]);
+  if(!pseudo) return;
 
-  console.log(result);
+  await push(
+    ref(db,"joueurs"),
+    {
+      pseudo:pseudo,
+      date:Date.now()
+    }
+  );
 
-  chargerJoueurs();
 }
 
-async function chargerJoueurs() {
+onValue(
+  ref(db,"joueurs"),
+  (snapshot)=>{
 
-  const result = await client
-    .from('joueurs')
-    .select('*')
-    .order('id');
+    let html = "";
 
-  let html ='';
+    const data = snapshot.val();
 
-  if(result.data){
+    if(data){
 
-    result.data.forEach(joueur => {
+      Object.values(data).forEach(joueur=>{
 
-      html += '<div>' + joueur.pseudo + '</div>';
+        html += `<div>${joueur.pseudo}</div>`;
 
-    });
+      });
+
+    }
+
+    document.getElementById("liste").innerHTML = html;
+
   }
-
-  document.getElementById('joueurs').innerHTML = html;
-}
-
-chargerJoueurs();
-
-setInterval(chargerJoueurs, 2000);
+);
 
 </script>
 

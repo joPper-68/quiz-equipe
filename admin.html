@@ -61,8 +61,10 @@ textarea{height:160px;font-family:monospace;}
   </div>
   <div class="card">
     <h2>📥 Import TXT</h2>
-    <textarea id="txtImport"></textarea>
-    <button class="success" onclick="importerTXT()">Importer</button>
+    <textarea id="txtImport" placeholder="Colle ici le contenu du fichier TXT ou utilise le bouton ci-dessous"></textarea>
+    <input type="file" id="txtFile" accept=".txt" style="margin:10px 0;">
+    <button class="success" onclick="importerTXT()">Importer le texte</button>
+    <button class="success" onclick="importerFichierTXT()">Importer le fichier</button>
   </div>
   <div class="card">
     <h2>💾 Sauvegarde / Restauration</h2>
@@ -207,7 +209,13 @@ window.ajouterQuestion = async function(){
   alert("Ajoutée !");
 };
 
-window.importerTXT = async function(){
+window.importerFichierTXT = async function(){
+  const file = document.getElementById("txtFile").files[0];
+  if(!file) return alert("Choisis un fichier .txt");
+  const text = await file.text();
+  document.getElementById("txtImport").value = text;
+  await window.importerTXT();
+};
   const text = document.getElementById("txtImport").value.trim();
   if(!text) return;
   const blocks = text.split(/\n\s*\n/);

@@ -224,6 +224,8 @@ window.importerFichierTXT = async function(){
   document.getElementById("txtImport").value = text;
   await window.importerTXT();
 };
+
+window.importerTXT = async function(){
   const text = document.getElementById("txtImport").value.trim();
   if(!text) return;
   const blocks = text.split(/\n\s*\n/);

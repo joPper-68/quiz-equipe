@@ -3,62 +3,93 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>🏆 Admin Quiz Autopiloté</title>
+<title>🏆 Admin Quiz</title>
 <style>
 body{font-family:Arial,sans-serif;background:#0f172a;color:white;padding:20px;margin:0;}
+.tabs{display:flex;gap:10px;margin-bottom:20px;}
+.tabs button{flex:1;padding:14px;background:#1e293b;border:none;border-radius:10px;color:white;font-weight:bold;cursor:pointer;}
+.tabs button.active{background:#3b82f6;}
+.tab{display:none;}
+.tab.active{display:block;}
 .card{background:rgba(255,255,255,.08);padding:20px;border-radius:16px;margin-bottom:20px;}
 button{padding:12px 16px;margin:5px;border:none;border-radius:8px;cursor:pointer;font-weight:bold;background:#3b82f6;color:white;}
 button.danger{background:#ef4444;}
 button.success{background:#22c55e;}
 button.warn{background:#f59e0b;}
-input,select{width:100%;padding:10px;margin:6px 0;border:none;border-radius:8px;box-sizing:border-box;}
+input,select,textarea{width:100%;padding:10px;margin:6px 0;border:none;border-radius:8px;box-sizing:border-box;}
+textarea{height:200px;font-family:monospace;}
 .joueur{background:rgba(255,255,255,.1);padding:10px;margin:5px 0;border-radius:8px;display:flex;justify-content:space-between;}
 .q-item{background:rgba(255,255,255,.06);padding:12px;margin:8px 0;border-radius:10px;}
 </style>
 </head>
 <body>
-<h1>🏆 ADMIN QUIZ AUTOPILOTÉ</h1>
-
-<div class="card">
-  <h2>🔑 Code de la partie</h2>
-  <input id="codeInput" placeholder="Code (ex: QUIZ123)">
-  <button onclick="definirCode()">Enregistrer</button>
-  <div id="codeActuel"></div>
+<h1>🏆 ADMIN QUIZ</h1>
+<div class="tabs">
+  <button class="active" onclick="showTab('config')">⚙️ Configuration</button>
+  <button onclick="showTab('questions')">📝 Questions</button>
+  <button onclick="showTab('animation')">🎮 Animation</button>
 </div>
 
-<div class="card">
-  <h2>📝 Gestion des Questions</h2>
-  <input id="qText" placeholder="Question">
-  <input id="opt0" placeholder="Réponse A">
-  <input id="opt1" placeholder="Réponse B">
-  <input id="opt2" placeholder="Réponse C">
-  <input id="opt3" placeholder="Réponse D">
-  <select id="correct">
-    <option value="0">A correcte</option>
-    <option value="1">B correcte</option>
-    <option value="2">C correcte</option>
-    <option value="3">D correcte</option>
-  </select>
-  <input id="manche" placeholder="Manche (ex: 1 ou entrainement)" value="1">
-  <button class="success" onclick="ajouterQuestion()">➕ Ajouter la question</button>
+<div id="config" class="tab active">
+  <div class="card">
+    <h2>🔑 Code de la partie</h2>
+    <input id="codeInput" placeholder="Code (ex: QUIZ123)">
+    <button onclick="definirCode()">Enregistrer</button>
+    <div id="codeActuel"></div>
+  </div>
+  <div class="card">
+    <h2>👥 Joueurs</h2>
+    <div id="listeJoueurs"></div>
+    <button class="danger" onclick="effacerTous()">🗑️ Vider tous les joueurs</button>
+  </div>
+</div>
+
+<div id="questions" class="tab">
+  <div class="card">
+    <h2>➕ Ajouter une question</h2>
+    <input id="qText" placeholder="Question">
+    <input id="opt0" placeholder="Réponse A">
+    <input id="opt1" placeholder="Réponse B">
+    <input id="opt2" placeholder="Réponse C">
+    <input id="opt3" placeholder="Réponse D">
+    <select id="correct"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select>
+    <input id="manche" placeholder="Manche" value="1">
+    <button class="success" onclick="ajouterQuestion()">Ajouter</button>
+  </div>
+  <div class="card">
+    <h2>📥 Import TXT (plusieurs questions)</h2>
+    <p>Format : une question par bloc, séparée par une ligne vide.<br>
+    Ligne 1 = question<br>
+    Lignes 2-5 = A B C D<br>
+    Ligne 6 = index correct (0-3)<br>
+    Ligne 7 = manche</p>
+    <textarea id="txtImport" placeholder="Quelle est la capitale de la France ?
+Paris
+Londres
+Berlin
+Madrid
+0
+1
+
+Autre question ?
+..."></textarea>
+    <button class="success" onclick="importerTXT()">Importer le paquet</button>
+  </div>
   <div id="listeQuestions"></div>
 </div>
 
-<div class="card">
-  <h2>🎮 Lancer une manche (automatique)</h2>
-  <p>Les questions de la manche seront tirées au hasard et s'enchaîneront toutes seules (25s réponse + 5s correction).</p>
-  <button class="success" onclick="lancerManche('entrainement')">🧪 Lancer Entraînement</button>
-  <button class="success" onclick="lancerManche('1')">🎯 Lancer Manche 1</button>
-  <button class="success" onclick="lancerManche('2')">🎯 Lancer Manche 2</button>
-  <button class="success" onclick="lancerManche('finale')">🏆 Lancer Finale</button>
-  <button class="warn" onclick="stopManche()">⏹ Stop / Retour inscription</button>
-  <div id="status"></div>
-</div>
-
-<div class="card">
-  <h2>👥 Joueurs</h2>
-  <div id="listeJoueurs"></div>
-  <button class="danger" onclick="effacerTous()">🗑️ Vider tous les joueurs</button>
+<div id="animation" class="tab">
+  <div class="card">
+    <h2>🎮 Lancer une manche (automatique)</h2>
+    <p>25 secondes par question. S'arrête plus tôt si tout le monde a répondu.</p>
+    <button class="success" onclick="lancerManche('entrainement')">🧪 Entraînement</button>
+    <button class="success" onclick="lancerManche('1')">🎯 Manche 1</button>
+    <button class="success" onclick="lancerManche('2')">🎯 Manche 2</button>
+    <button class="success" onclick="lancerFinale()">🏆 Finale spectaculaire</button>
+    <button class="warn" onclick="stopManche()">⏹ Stop / Retour inscription</button>
+    <button onclick="lancerResultats()">📊 Afficher les résultats</button>
+    <div id="status"></div>
+  </div>
 </div>
 
 <script type="module">
@@ -77,16 +108,22 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
-const DURATION = 25; // secondes pour répondre
-const REVEAL = 5;    // secondes de correction
-
-let sequencerInterval = null;
+const DURATION = 25;
+const REVEAL = 5;
 let currentQuestions = [];
 let currentIndex = 0;
+let questionTimeout = null;
+let revealTimeout = null;
 
-async function getCurrentPartie(){
-  return new Promise(r => onValue(ref(db,"partie"), s => r(s.val()||{}), {onlyOnce:true}));
-}
+window.showTab = function(id){
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  event.target.classList.add("active");
+};
+
+async function getCurrentPartie(){ return new Promise(r => onValue(ref(db,"partie"), s => r(s.val()||{}), {onlyOnce:true})); }
+async function getCode(){ const p = await getCurrentPartie(); return p.code || document.getElementById("codeInput").value.trim().toUpperCase() || ""; }
 
 window.definirCode = async function(){
   const code = document.getElementById("codeInput").value.trim().toUpperCase();
@@ -105,39 +142,52 @@ window.ajouterQuestion = async function(){
   await push(ref(db,"questions"), {question, options, correct, manche});
   document.getElementById("qText").value = "";
   [0,1,2,3].forEach(i => document.getElementById("opt"+i).value = "");
-  alert("Question ajoutée !");
+  alert("Ajoutée !");
 };
 
-window.supprimerQuestion = async function(id){
-  if(confirm("Supprimer ?")) await remove(ref(db,"questions/"+id));
+window.importerTXT = async function(){
+  const text = document.getElementById("txtImport").value.trim();
+  if(!text) return;
+  const blocks = text.split(/\n\s*\n/);
+  let count = 0;
+  for(const block of blocks){
+    const lines = block.trim().split("\n").map(l => l.trim()).filter(Boolean);
+    if(lines.length < 7) continue;
+    const question = lines[0];
+    const options = lines.slice(1,5);
+    const correct = parseInt(lines[5]);
+    const manche = lines[6];
+    if(options.length === 4 && !isNaN(correct)){
+      await push(ref(db,"questions"), {question, options, correct, manche});
+      count++;
+    }
+  }
+  alert(count + " questions importées !");
+  document.getElementById("txtImport").value = "";
 };
 
-window.effacerJoueur = async function(key){
-  if(confirm("Supprimer ce joueur ?")) await remove(ref(db,"joueurs/"+key));
+window.supprimerQuestion = async function(id){ if(confirm("Supprimer ?")) await remove(ref(db,"questions/"+id)); };
+window.effacerJoueur = async function(key){ if(confirm("Supprimer ?")) await remove(ref(db,"joueurs/"+key)); };
+window.effacerTous = async function(){ if(confirm("Tout vider ?")) await remove(ref(db,"joueurs")); };
+
+window.lancerFinale = async function(){
+  await set(ref(db,"partie"), {etat:"finale_start", code: await getCode(), trigger:Date.now()});
+  setTimeout(() => lancerManche('finale'), 5000);
 };
 
-window.effacerTous = async function(){
-  if(confirm("Vider tous les joueurs ?")) await remove(ref(db,"joueurs"));
+window.lancerResultats = async function(){
+  await set(ref(db,"partie"), {etat:"results", code: await getCode(), trigger:Date.now()});
 };
 
 window.lancerManche = async function(manche){
-  // Récupérer toutes les questions de la manche
+  clearTimeouts();
   const qSnap = await new Promise(r => onValue(ref(db,"questions"), r, {onlyOnce:true}));
   const all = qSnap.val() || {};
-  currentQuestions = Object.entries(all)
-    .filter(([id, q]) => q.manche === manche)
-    .map(([id, q]) => ({id, ...q}));
-
-  if(currentQuestions.length === 0){
-    alert("Aucune question pour la manche " + manche);
-    return;
-  }
-
-  // Mélanger
+  currentQuestions = Object.entries(all).filter(([id,q]) => q.manche === manche).map(([id,q]) => ({id,...q}));
+  if(!currentQuestions.length) return alert("Aucune question pour " + manche);
   currentQuestions.sort(() => Math.random() - 0.5);
   currentIndex = 0;
-
-  document.getElementById("status").innerHTML = `Manche ${manche} lancée (${currentQuestions.length} questions)`;
+  document.getElementById("status").innerHTML = `Manche ${manche} : ${currentQuestions.length} questions`;
   nextQuestion();
 };
 
@@ -158,36 +208,48 @@ async function nextQuestion(){
     trigger: Date.now()
   });
 
-  // Après DURATION → reveal
-  setTimeout(async () => {
-    await set(ref(db,"partie"), {
-      etat: "reveal",
-      currentQuestion: q.id,
-      code: await getCode(),
-      trigger: Date.now()
-    });
-  }, DURATION * 1000);
+  // Reset answered flags
+  const jSnap = await new Promise(r => onValue(ref(db,"joueurs"), r, {onlyOnce:true}));
+  const joueurs = jSnap.val() || {};
+  for(const key of Object.keys(joueurs)){
+    await update(ref(db,"joueurs/"+key), {answeredCurrent:false});
+  }
 
-  // Après DURATION + REVEAL → question suivante
-  setTimeout(() => {
+  // Check early end
+  const checkEarly = setInterval(async () => {
+    const j2 = await new Promise(r => onValue(ref(db,"joueurs"), r, {onlyOnce:true}));
+    const allJ = j2.val() || {};
+    const allAnswered = Object.values(allJ).every(j => j.answeredCurrent);
+    if(allAnswered && Object.keys(allJ).length > 0){
+      clearInterval(checkEarly);
+      clearTimeout(questionTimeout);
+      forceReveal(q);
+    }
+  }, 1000);
+
+  questionTimeout = setTimeout(() => {
+    clearInterval(checkEarly);
+    forceReveal(q);
+  }, DURATION * 1000);
+}
+
+async function forceReveal(q){
+  await set(ref(db,"partie"), {etat:"reveal", currentQuestion:q.id, code: await getCode(), trigger:Date.now()});
+  revealTimeout = setTimeout(() => {
     currentIndex++;
     nextQuestion();
-  }, (DURATION + REVEAL) * 1000);
+  }, REVEAL * 1000);
 }
 
 window.stopManche = async function(){
   clearTimeouts();
   await set(ref(db,"partie"), {etat:"attente", code: await getCode()});
-  document.getElementById("status").innerHTML = "Arrêté - retour inscription";
+  document.getElementById("status").innerHTML = "Arrêté";
 };
 
 function clearTimeouts(){
-  // Les setTimeout ne sont pas facilement clearables ici, mais on peut forcer l'arrêt
-}
-
-async function getCode(){
-  const p = await getCurrentPartie();
-  return p.code || document.getElementById("codeInput").value.trim().toUpperCase() || "";
+  if(questionTimeout) clearTimeout(questionTimeout);
+  if(revealTimeout) clearTimeout(revealTimeout);
 }
 
 onValue(ref(db,"partie"), snap => {
@@ -200,11 +262,9 @@ onValue(ref(db,"questions"), snap => {
   const data = snap.val() || {};
   let html = "";
   Object.entries(data).forEach(([id, q]) => {
-    html += `<div class="q-item">
-      <strong>${q.question}</strong> <small>(Manche ${q.manche})</small><br>
+    html += `<div class="q-item"><strong>${q.question}</strong> <small>(M${q.manche})</small><br>
       ${q.options.map((o,i)=>`${i===q.correct?'✅':'○'} ${o}`).join(" | ")}
-      <br><button class="danger" onclick="supprimerQuestion('${id}')">Supprimer</button>
-    </div>`;
+      <br><button class="danger" onclick="supprimerQuestion('${id}')">Suppr</button></div>`;
   });
   document.getElementById("listeQuestions").innerHTML = html || "<p>Aucune question</p>";
 });
@@ -213,10 +273,8 @@ onValue(ref(db,"joueurs"), snap => {
   const data = snap.val() || {};
   let html = "";
   Object.entries(data).forEach(([key, j]) => {
-    html += `<div class="joueur">
-      <span>${j.pseudo} — <strong>${j.score||0} pts</strong></span>
-      <button class="danger" onclick="effacerJoueur('${key}')">X</button>
-    </div>`;
+    html += `<div class="joueur"><span>${j.pseudo} — <strong>${j.score||0} pts</strong></span>
+      <button class="danger" onclick="effacerJoueur('${key}')">X</button></div>`;
   });
   document.getElementById("listeJoueurs").innerHTML = html || "<p>Aucun joueur</p>";
 });

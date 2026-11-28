@@ -1,157 +1,188 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-
 <title>🏆 Admin Quiz</title>
-
 <style>
-
 body{
-font-family:Arial,sans-serif;
-background:linear-gradient(135deg,#0f172a,#1e293b);
-color:white;
-padding:30px;
+  font-family:Arial,sans-serif;
+  background:linear-gradient(135deg,#0f172a,#1e293b);
+  color:white;
+  padding:30px;
+  margin:0;
 }
-
 .card{
-background:rgba(255,255,255,.08);
-padding:20px;
-border-radius:20px;
-margin-bottom:20px;
+  background:rgba(255,255,255,.08);
+  padding:20px;
+  border-radius:20px;
+  margin-bottom:20px;
 }
-
 button{
-display:block;
-width:100%;
-padding:15px;
-margin-bottom:10px;
-border:none;
-border-radius:10px;
-cursor:pointer;
-font-weight:bold;
+  display:block;
+  width:100%;
+  padding:15px;
+  margin-bottom:10px;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+  font-weight:bold;
+  font-size:16px;
 }
-
 .joueur{
-background:rgba(255,255,255,.08);
-padding:10px;
-border-radius:10px;
-margin-bottom:5px;
+  background:rgba(255,255,255,.08);
+  padding:10px;
+  border-radius:10px;
+  margin-bottom:5px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
 }
-
+.joueur button{
+  width:auto;
+  padding:6px 12px;
+  margin:0;
+  background:#ef4444;
+  font-size:14px;
+}
+input{
+  width:100%;
+  padding:12px;
+  margin:10px 0;
+  border:none;
+  border-radius:10px;
+  box-sizing:border-box;
+  font-size:16px;
+}
+.danger{background:#ef4444;}
+.success{background:#22c55e;}
 </style>
 </head>
-
 <body>
 
 <h1>🏆 ADMIN QUIZ</h1>
 
 <div class="card">
-
-<h2>👥 Joueurs connectés</h2>
-
-<div id="nb"></div>
-
-<div id="liste"></div>
-
+  <h2>🔑 Code de la partie</h2>
+  <input id="codeInput" placeholder="Définir un code (ex: QUIZ123)" maxlength="10">
+  <button onclick="definirCode()">Enregistrer le code</button>
+  <div id="codeActuel"></div>
 </div>
 
 <div class="card">
+  <h2>👥 Joueurs connectés</h2>
+  <div id="nb"></div>
+  <div id="liste"></div>
+  <button class="danger" onclick="effacerTous()">🗑️ Effacer tous les joueurs</button>
+</div>
 
-<button onclick="changerEtat('presentation')">
-📖 Présentation
-</button>
-
-<button onclick="changerEtat('jokers')">
-🎫 Jokers
-</button>
-
-<button onclick="changerEtat('entrainement')">
-🧪 Entraînement
-</button>
-
-<button onclick="changerEtat('manche1')">
-🎯 Manche 1
-</button>
-
-<button onclick="changerEtat('pause')">
-⏸ Pause
-</button>
-
-<button onclick="changerEtat('finale')">
-🏆 Finale
-</button>
-
+<div class="card">
+  <h2>🎮 Contrôle de la partie</h2>
+  <button onclick="changerEtat('attente')">⏳ Attente</button>
+  <button onclick="changerEtat('presentation')">📖 Présentation</button>
+  <button onclick="changerEtat('jokers')">🎫 Jokers</button>
+  <button onclick="changerEtat('entrainement')">🧪 Entraînement</button>
+  <button onclick="changerEtat('manche1')">🎯 Manche 1</button>
+  <button onclick="changerEtat('pause')">⏸ Pause</button>
+  <button onclick="changerEtat('finale')">🏆 Finale</button>
 </div>
 
 <script type="module">
-
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
-
 import {
-getDatabase,
-ref,
-set,
-onValue
+  getDatabase,
+  ref,
+  set,
+  onValue,
+  remove,
+  update
 } from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
 
 const firebaseConfig = {
-apiKey: "AIzaSyC7EC2foSQEpdL1rseFaFL3PMHW_ATka2w",
-authDomain: "quiz-equipe.firebaseapp.com",
-databaseURL: "https://quiz-equipe-default-rtdb.europe-west1.firebasedatabase.app",
-projectId: "quiz-equipe",
-storageBucket: "quiz-equipe.firebasestorage.app",
-messagingSenderId: "549952929289",
-appId: "1:549952929289:web:7839596d070cf4439042d8"
+  apiKey: "AIzaSyC7EC2foSQEpdL1rseFaFL3PMHW_ATka2w",
+  authDomain: "quiz-equipe.firebaseapp.com",
+  databaseURL: "https://quiz-equipe-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "quiz-equipe",
+  storageBucket: "quiz-equipe.firebasestorage.app",
+  messagingSenderId: "549952929289",
+  appId: "1:549952929289:web:7839596d070cf4439042d8"
 };
 
-const app=initializeApp(firebaseConfig);
-const db=getDatabase(app);
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
 
-window.changerEtat=async function(etat){
+window.changerEtat = async function(etat){
+  const code = document.getElementById("codeInput").value.trim().toUpperCase() || 
+               (await getCurrentCode());
+  await set(ref(db, "partie"), { etat, code });
+};
 
-await set(
-ref(db,"partie"),
-{
-etat:etat
+window.definirCode = async function(){
+  const code = document.getElementById("codeInput").value.trim().toUpperCase();
+  if(!code) return alert("Entrez un code");
+  const current = await getCurrentPartie();
+  await set(ref(db, "partie"), { ...current, code });
+  alert("Code enregistré : " + code);
+};
+
+window.effacerJoueur = async function(key){
+  if(confirm("Supprimer ce joueur ?")){
+    await remove(ref(db, "joueurs/" + key));
+  }
+};
+
+window.effacerTous = async function(){
+  if(confirm("Effacer TOUS les joueurs ?")){
+    await remove(ref(db, "joueurs"));
+  }
+};
+
+async function getCurrentPartie(){
+  return new Promise(resolve => {
+    onValue(ref(db, "partie"), (snap) => resolve(snap.val() || {}), {onlyOnce: true});
+  });
 }
-);
 
+async function getCurrentCode(){
+  const p = await getCurrentPartie();
+  return p.code || "";
 }
 
-onValue(ref(db,"joueurs"),(snapshot)=>{
-
-const data=snapshot.val();
-
-let total=0;
-let html="";
-
-if(data){
-
-Object.values(data).forEach(joueur=>{
-
-total++;
-
-html+=`
-<div class="joueur">
-✅ ${joueur.pseudo}
-</div>
-`;
-
+// Affichage du code actuel
+onValue(ref(db, "partie"), (snapshot) => {
+  const data = snapshot.val();
+  const el = document.getElementById("codeActuel");
+  if(data && data.code){
+    el.innerHTML = `<strong>Code actuel :</strong> ${data.code}`;
+    if(!document.getElementById("codeInput").value){
+      document.getElementById("codeInput").value = data.code;
+    }
+  } else {
+    el.innerHTML = "Aucun code défini";
+  }
 });
 
-}
+// Liste des joueurs avec bouton supprimer
+onValue(ref(db, "joueurs"), (snapshot) => {
+  const data = snapshot.val();
+  let total = 0;
+  let html = "";
 
-document.getElementById("nb").innerHTML=
-`👥 ${total} joueur(s)`;
+  if(data){
+    Object.entries(data).forEach(([key, joueur]) => {
+      total++;
+      html += `
+        <div class="joueur">
+          <span>✅ ${joueur.pseudo}</span>
+          <button onclick="effacerJoueur('${key}')">Supprimer</button>
+        </div>
+      `;
+    });
+  }
 
-document.getElementById("liste").innerHTML=
-html;
-
+  document.getElementById("nb").innerHTML = `👥 ${total} joueur(s)`;
+  document.getElementById("liste").innerHTML = html || "<p>Aucun joueur</p>";
 });
-
 </script>
-
 </body>
 </html>

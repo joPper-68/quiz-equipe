@@ -116,6 +116,12 @@ function playAmbient(){
     i++;
   }, 900);
 }
+function stopAmbient(){
+  if(ambientInterval){
+    clearInterval(ambientInterval);
+    ambientInterval = null;
+  }
+}
 function playJingleVictory(){
   [523, 659, 784, 1046, 1319, 1568].forEach((f,i)=> setTimeout(()=>playTone(f, 0.35, "triangle", 0.2), i*140));
 }

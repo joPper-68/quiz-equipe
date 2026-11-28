@@ -56,6 +56,27 @@ document.getElementById('pseudo').value
 
 if(!pseudo) return
 
+const { data, error } =
+await supabase
+.from('joueurs')
+.insert([
+{
+pseudo:pseudo
+}
+])
+
+console.log("DATA :", data)
+console.log("ERROR :", error)
+
+chargerJoueurs()
+
+}
+
+const pseudo =
+document.getElementById('pseudo').value
+
+if(!pseudo) return
+
 await supabase
 .from('joueurs')
 .insert([

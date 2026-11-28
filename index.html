@@ -43,6 +43,8 @@ canvas{max-width:100%;margin:15px auto;background:rgba(0,0,0,.3);border-radius:1
   </div>
   <div id="zoneJeu" style="display:none;">
     <div class="score" id="scoreDisplay">Score : 0</div>
+    <div id="classement" style="font-size:0.9em;margin:8px 0;opacity:0.9;"></div>
+    <div id="phase" style="font-size:0.9em;opacity:0.8;margin-bottom:8px;"></div>
     <div class="timer" id="timer"></div>
     <div id="content"></div>
     <div class="jokers" id="jokers"></div>
@@ -154,6 +156,17 @@ if(playerKey){
   document.getElementById("zoneJeu").style.display = "block";
 }
 
+onValue(ref(db, "joueurs"), snap => {
+  const data = snap.val() || {};
+  const sorted = Object.values(data).sort((a,b) => (b.score||0) - (a.score||0));
+  let html = "<strong>Classement :</strong> ";
+  sorted.slice(0,5).forEach((j,i) => {
+    html += `${i+1}. ${j.pseudo} (${j.score||0}) `;
+  });
+  const el = document.getElementById("classement");
+  if(el) el.innerHTML = html;
+});
+
 onValue(ref(db, "joueurs/" + playerKey), snap => {
   myData = snap.val();
   if(myData){
@@ -165,11 +178,12 @@ onValue(ref(db, "joueurs/" + playerKey), snap => {
 function renderJokers(){
   if(!myData) return;
   const j = myData.jokers || {};
+  const canUse = true; // Jokers utilisables pendant la question (entraînement et partie)
   document.getElementById("jokers").innerHTML = `
-    <button ${!j.fifty ? 'disabled' : ''} onclick="useJoker('fifty')">✂️ 50/50</button>
-    <button ${!j.double ? 'disabled' : ''} onclick="useJoker('double')">✖️ Double</button>
-    <button ${!j.voleur ? 'disabled' : ''} onclick="useJoker('voleur')">🦹 Voleur</button>
-    <button ${!j.bloque ? 'disabled' : ''} onclick="useJoker('bloque')">🚫 Bloque</button>
+    <button ${!j.fifty || !canUse ? 'disabled' : ''} onclick="useJoker('fifty')">✂️ 50/50</button>
+    <button ${!j.double || !canUse ? 'disabled' : ''} onclick="useJoker('double')">✖️ Double</button>
+    <button ${!j.voleur || !canUse ? 'disabled' : ''} onclick="useJoker('voleur')">🦹 Voleur</button>
+    <button ${!j.bloque || !canUse ? 'disabled' : ''} onclick="useJoker('bloque')">🚫 Bloque</button>
   `;
 }
 
@@ -196,18 +210,19 @@ window.repondre = async function(index){
   if(answered || !currentQ || (myData && myData.blocked)) return;
   answered = true;
   const correct = currentQ.correct === index;
-  let points = correct ? (myData.doubleActive ? 2 : 1) : 0;
+  const isTraining = window.currentMode === "entrainement";
+  let points = (correct && !isTraining) ? (myData.doubleActive ? 2 : 1) : 0;
   let updates = { answeredCurrent: true, doubleActive: false };
   updates.answers = {...(myData.answers||{})};
-  updates.answers[currentQId] = {selected: index, correct};
+  updates.answers[currentQId] = {selected: index, correct, counted: !isTraining};
 
-  if(correct){
+  if(correct && !isTraining){
     updates.score = (myData.score || 0) + points;
     updates.correctCount = (myData.correctCount || 0) + 1;
     updates.streak = (myData.streak || 0) + 1;
     updates.consecutiveWrong = 0;
     if(updates.streak >= 4){ playJingleVictory(); updates.streak = 0; }
-  } else {
+  } else if(!correct && !isTraining) {
     updates.wrongCount = (myData.wrongCount || 0) + 1;
     updates.streak = 0;
     updates.consecutiveWrong = (myData.consecutiveWrong || 0) + 1;
@@ -259,21 +274,26 @@ onValue(ref(db, "partie"), async snap => {
   document.getElementById("mainCard").classList.remove("blocked");
 
   if(!partie.etat || partie.etat === "attente"){
+    document.getElementById("phase").textContent = "Phase : Salle d'attente";
     content.innerHTML = `<h2>Salle d'attente</h2><p>Ambiance...</p>`;
     playAmbient();
     return;
   }
   if(partie.etat === "presentation"){
     stopAmbient();
+    document.getElementById("phase").textContent = "Phase : Présentation";
     content.innerHTML = `<h2>📖 Présentation</h2>`;
     return;
   }
   if(partie.etat === "finale_start"){
+    document.getElementById("phase").textContent = "Phase : Finale";
     await spectacularCountdown();
     return;
   }
   if(partie.etat === "question" && partie.currentQuestion){
     stopAmbient();
+    window.currentMode = partie.mode || "normal";
+    document.getElementById("phase").textContent = partie.mode === "entrainement" ? "Phase : Entraînement (points non comptés)" : "Phase : Question";
     currentQId = partie.currentQuestion;
     let qSnap = await new Promise(r => onValue(ref(db, "questions/"+partie.currentQuestion), r, {onlyOnce:true}));
     currentQ = qSnap.val();
@@ -289,7 +309,7 @@ onValue(ref(db, "partie"), async snap => {
     ).join("");
     content.innerHTML = `<h2>${currentQ.question}</h2>${optionsHtml}`;
     if(partie.questionStart) startTimer(partie.duration || 25, partie.questionStart);
-    playGo();
+    // Plus de playGo() à chaque question
 
     if(myData && myData.fiftyUsed){
       const wrong = [0,1,2,3].filter(i => i !== currentQ.correct);
@@ -302,6 +322,7 @@ onValue(ref(db, "partie"), async snap => {
     }
   }
   if(partie.etat === "reveal" && currentQ){
+    document.getElementById("phase").textContent = "Phase : Résolution";
     document.querySelectorAll(".option").forEach((btn, i) => {
       if(i === currentQ.correct) btn.classList.add("correct");
       btn.disabled = true;

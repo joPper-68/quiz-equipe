@@ -254,6 +254,7 @@ window.repondre = async function(index){
 function startTimer(duration, startTime){
   clearInterval(timerInterval);
   const timerEl = document.getElementById("timer");
+  if(!startTime) startTime = Date.now();
   function update(){
     const elapsed = Math.floor((Date.now() - startTime) / 1000);
     const remaining = Math.max(0, duration - elapsed);

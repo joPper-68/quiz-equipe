@@ -386,16 +386,18 @@ onValue(ref(db,"partie"), snap => {
 });
 
 onValue(ref(db,"questions"), snap => {
+  console.log("Questions reçues:", snap.val());
   const data = snap.val() || {};
   const themes = new Set();
   let html = "";
   Object.entries(data).forEach(([id, q]) => {
     themes.add(q.theme || "general");
-    html += `<div class="q-item"><strong>${q.question}</strong> <small>(M${q.manche} | ${q.theme||'general'})</small><br>
-      ${q.options.map((o,i)=>`${i===q.correct?'✅':'○'} ${o}`).join(" | ")}
+    html += `<div class="q-item"><strong>${q.question}</strong> <small>(M${q.manche||'?'} | ${q.theme||'general'})</small><br>
+      ${(q.options||[]).map((o,i)=>`${i===q.correct?'✅':'○'} ${o}`).join(" | ")}
       <br><button class="danger" onclick="supprimerQuestion('${id}')">Suppr</button></div>`;
   });
-  document.getElementById("listeQuestions").innerHTML = html || "<p>Aucune question</p>";
+  const el = document.getElementById("listeQuestions");
+  if(el) el.innerHTML = html || "<p>Aucune question</p>";
   const sel = document.getElementById("themeSelect");
   if(sel){
     const current = sel.value;
@@ -403,6 +405,20 @@ onValue(ref(db,"questions"), snap => {
     sel.value = current;
   }
 });
+
+// Force un chargement initial
+setTimeout(async () => {
+  const snap = await new Promise(r => onValue(ref(db,"questions"), r, {onlyOnce:true}));
+  const data = snap.val() || {};
+  let html = "";
+  Object.entries(data).forEach(([id, q]) => {
+    html += `<div class="q-item"><strong>${q.question}</strong> <small>(M${q.manche||'?'} | ${q.theme||'general'})</small><br>
+      ${(q.options||[]).map((o,i)=>`${i===q.correct?'✅':'○'} ${o}`).join(" | ")}
+      <br><button class="danger" onclick="supprimerQuestion('${id}')">Suppr</button></div>`;
+  });
+  const el = document.getElementById("listeQuestions");
+  if(el) el.innerHTML = html || "<p>Aucune question</p>";
+}, 800);
 
 onValue(ref(db,"trainingQuestions"), snap => {
   const data = snap.val() || {};

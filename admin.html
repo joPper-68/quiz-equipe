@@ -63,6 +63,13 @@ textarea{height:160px;font-family:monospace;}
     <textarea id="txtImport"></textarea>
     <button class="success" onclick="importerTXT()">Importer</button>
   </div>
+  <div class="card">
+    <h2>💾 Sauvegarde / Restauration</h2>
+    <button onclick="exporterQuestions()">📥 Exporter questions (JSON)</button>
+    <button onclick="exporterTraining()">📥 Exporter entraînement (JSON)</button>
+    <input type="file" id="importFile" accept=".json" style="margin-top:10px;">
+    <button onclick="importerJSON()">📤 Importer JSON</button>
+  </div>
   <div id="listeQuestions"></div>
 </div>
 
@@ -81,6 +88,12 @@ textarea{height:160px;font-family:monospace;}
     <h2>📥 Import TXT Entraînement</h2>
     <textarea id="txtTraining"></textarea>
     <button class="success" onclick="importerTraining()">Importer</button>
+  </div>
+  <div class="card">
+    <h2>💾 Sauvegarde Entraînement</h2>
+    <button onclick="exporterTraining()">📥 Exporter entraînement (JSON)</button>
+    <input type="file" id="importTrainingFile" accept=".json" style="margin-top:10px;">
+    <button onclick="importerTrainingJSON()">📤 Importer JSON Entraînement</button>
   </div>
   <div id="listeTraining"></div>
 </div>
@@ -144,7 +157,37 @@ window.definirCode = async function(){
   alert("Code enregistré");
 };
 
-window.ajouterQuestion = async function(){
+window.exporterQuestions = async function(){
+  const snap = await new Promise(r => onValue(ref(db,"questions"), r, {onlyOnce:true}));
+  const data = snap.val() || {};
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type: "application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "questions.json";
+  a.click();
+};
+
+window.exporterTraining = async function(){
+  const snap = await new Promise(r => onValue(ref(db,"trainingQuestions"), r, {onlyOnce:true}));
+  const data = snap.val() || {};
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type: "application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "training.json";
+  a.click();
+};
+
+window.importerJSON = async function(){
+  const file = document.getElementById("importFile").files[0];
+  if(!file) return alert("Choisis un fichier JSON");
+  const text = await file.text();
+  const data = JSON.parse(text);
+  const target = confirm("Importer dans les questions normales ? (Annuler = entraînement)") ? "questions" : "trainingQuestions";
+  for(const [id, q] of Object.entries(data)){
+    await set(ref(db, target+"/"+id), q);
+  }
+  alert("Import terminé");
+};
   const question = document.getElementById("qText").value.trim();
   const options = [0,1,2,3].map(i => document.getElementById("opt"+i).value.trim());
   const correct = parseInt(document.getElementById("correct").value);

@@ -107,17 +107,23 @@ function playTone(freq, duration=0.3, type="sine", vol=0.15){
 function playAmbient(){
   if(!son) return;
   stopAmbient();
-  const notes = [220, 247, 262, 294];
+  const notes = [220, 247, 277, 330, 370]; // plus mystérieux
   let i = 0;
   ambientInterval = setInterval(() => {
-    playTone(notes[i % notes.length], 1.2, "sine", 0.08);
+    playTone(notes[i % notes.length], 1.8, "sine", 0.06);
+    if(i % 3 === 0) playTone(notes[i % notes.length] * 1.5, 1.2, "triangle", 0.03);
     i++;
-  }, 1400);
+  }, 1600);
 }
-function stopAmbient(){ if(ambientInterval) clearInterval(ambientInterval); }
-function playJingleVictory(){ [523,659,784,1046,1319].forEach((f,i)=> setTimeout(()=>playTone(f,0.3,"triangle",0.25), i*160)); }
-function playJingleDefeat(){ [392,349,311,262].forEach((f,i)=> setTimeout(()=>playTone(f,0.45,"sawtooth",0.2), i*220)); }
-function playGo(){ [523,659,784,1046,1319,1568].forEach((f,i)=> setTimeout(()=>playTone(f,0.22,"square",0.3), i*100)); }
+function playJingleVictory(){
+  [523, 659, 784, 1046, 1319, 1568].forEach((f,i)=> setTimeout(()=>playTone(f, 0.35, "triangle", 0.2), i*140));
+}
+function playJingleDefeat(){
+  [392, 349, 311, 262, 220].forEach((f,i)=> setTimeout(()=>playTone(f, 0.5, "sawtooth", 0.15), i*200));
+}
+function playGo(){
+  [392, 523, 659, 784, 1046].forEach((f,i)=> setTimeout(()=>playTone(f, 0.25, "square", 0.22), i*110));
+}
 
 window.resetSession = function(){ localStorage.removeItem("playerKey"); location.reload(); };
 

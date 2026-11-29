@@ -1,1 +1,482 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+<title>🏆 Quiz Équipe Admin V2</title>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial,sans-serif;
+}
+
+body{
+background:linear-gradient(135deg,#0f172a,#1e293b);
+color:white;
+padding:20px;
+}
+
+h1{
+text-align:center;
+margin-bottom:20px;
+color:#FFD700;
+}
+
+.card{
+background:rgba(255,255,255,0.08);
+padding:20px;
+border-radius:16px;
+margin-bottom:20px;
+}
+
+.code{
+font-size:42px;
+font-weight:bold;
+color:#FFD700;
+text-align:center;
+margin-top:10px;
+}
+
+button{
+
+width:100%;
+
+padding:15px;
+
+margin-top:10px;
+
+border:none;
+
+border-radius:10px;
+
+cursor:pointer;
+
+font-weight:bold;
+
+font-size:16px;
+
+}
+
+.green{
+background:#22c55e;
+color:white;
+}
+
+.blue{
+background:#3b82f6;
+color:white;
+}
+
+.red{
+background:#ef4444;
+color:white;
+}
+
+.orange{
+background:#f59e0b;
+color:black;
+}
+
+.joueur{
+display:flex;
+justify-content:space-between;
+align-items:center;
+background:rgba(255,255,255,.06);
+padding:10px;
+margin-top:8px;
+border-radius:10px;
+}
+
+.smallBtn{
+width:auto;
+padding:6px 12px;
+margin:0;
+}
+
+input{
+width:100%;
+padding:12px;
+border:none;
+border-radius:10px;
+margin-top:10px;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>🏆 QUIZ ÉQUIPE V2</h1>
+
+<div class="card">
+
+<h2>Partie</h2>
+
+<div id="codePartie" class="code">
+------
+</div>
+
+<button
+class="green"
+onclick="creerPartie()">
+➕ NOUVELLE PARTIE
+</button>
+
+</div>
+
+
+<div class="card">
+
+<h2>📢 Message Animateur</h2>
+
+<input
+id="message"
+placeholder="Message pour les joueurs">
+
+<button
+class="blue"
+onclick="envoyerMessage()">
+Envoyer
+</button>
+
+</div>
+
+
+<div class="card">
+
+<h2>👥 Joueurs</h2>
+
+<div id="nbJoueurs">
+0 joueur
+</div>
+
+<div id="listeJoueurs"></div>
+
+<button
+class="red"
+onclick="viderSalle()">
+🗑 Vider salle
+</button>
+
+</div>
+
+
+<div class="card">
+
+<h2>🎮 État de la partie</h2>
+
+<button class="blue" onclick="changerEtat('attente')">
+Attente
+</button>
+
+<button class="blue" onclick="changerEtat('presentation')">
+Présentation
+</button>
+
+<button class="blue" onclick="changerEtat('jokers')">
+Jokers
+</button>
+
+<button class="blue" onclick="changerEtat('entrainement')">
+Entraînement
+</button>
+
+<button class="orange" onclick="changerEtat('pause')">
+Pause
+</button>
+
+</div>
+
+
+<script type="module">
+
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
+
+import {
+getDatabase,
+ref,
+set,
+get,
+remove,
+update,
+onValue
+}
+from "https://www.gstatic.com/firebasejs/12.5.0/firebase-database.js";
+
+
+const firebaseConfig = {
+
+apiKey: "AIzaSyC7EC2foSQEpdL1rseFaFL3PMHW_ATka2w",
+
+authDomain: "quiz-equipe.firebaseapp.com",
+
+databaseURL:
+"https://quiz-equipe-default-rtdb.europe-west1.firebasedatabase.app",
+
+projectId: "quiz-equipe",
+
+storageBucket: "quiz-equipe.firebasestorage.app",
+
+messagingSenderId: "549952929289",
+
+appId:
+"1:549952929289:web:7839596d070cf4439042d8"
+
+};
+
+const app = initializeApp(firebaseConfig);
+
+const db = getDatabase(app);
+
+let codeCourant = null;
+
+
+
+function genererCode(){
+
+const chars =
+"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+let code="";
+
+for(let i=0;i<6;i++){
+
+code += chars[
+Math.floor(
+Math.random()*chars.length
+)
+];
+
+}
+
+return code;
+
+}
+
+
+
+window.creerPartie = async function(){
+
+const code = genererCode();
+
+await set(
+
+ref(db,"parties/"+code),
+
+{
+
+etat:"attente",
+
+message:"",
+
+createdAt:Date.now(),
+
+joueurs:{}
+
+}
+
+);
+
+codeCourant = code;
+
+localStorage.setItem(
+"codeAdmin",
+code
+);
+
+document
+.getElementById("codePartie")
+.innerHTML = code;
+
+ecouterPartie();
+
+}
+
+
+
+window.envoyerMessage =
+async function(){
+
+if(!codeCourant) return;
+
+const txt =
+document.getElementById("message")
+.value;
+
+await update(
+
+ref(
+db,
+"parties/"+codeCourant
+),
+
+{
+message:txt
+}
+
+);
+
+}
+
+
+
+window.changerEtat =
+async function(etat){
+
+if(!codeCourant) return;
+
+await update(
+
+ref(
+db,
+"parties/"+codeCourant
+),
+
+{
+etat:etat
+}
+
+);
+
+}
+
+
+
+window.viderSalle =
+async function(){
+
+if(!codeCourant) return;
+
+if(!confirm("Supprimer tous les joueurs ?"))
+return;
+
+await set(
+ref(
+db,
+"parties/"+codeCourant+"/joueurs"
+),
+{}
+);
+
+}
+
+
+
+async function supprimerJoueur(id){
+
+await remove(
+ref(
+db,
+"parties/"+codeCourant+
+"/joueurs/"+id
+)
+);
+
+}
+
+
+
+function ecouterPartie(){
+
+onValue(
+
+ref(
+db,
+"parties/"+codeCourant+"/joueurs"
+),
+
+(snapshot)=>{
+
+const data =
+snapshot.val();
+
+let total = 0;
+
+let html = "";
+
+if(data){
+
+Object.entries(data)
+.forEach(
+([id,joueur])=>{
+
+total++;
+
+html += `
+
+<div class="joueur">
+
+<span>
+✅ ${joueur.pseudo}
+</span>
+
+<button
+class="smallBtn red"
+onclick="window.suppr('${id}')">
+
+❌
+
+</button>
+
+</div>
+
+`;
+
+});
+
+}
+
+document
+.getElementById("nbJoueurs")
+.innerHTML =
+`${total} joueur(s)`;
+
+document
+.getElementById("listeJoueurs")
+.innerHTML =
+html;
+
+}
+
+);
+
+}
+
+
+
+window.suppr =
+supprimerJoueur;
+
+
+
+window.onload=()=>{
+
+const code =
+localStorage.getItem(
+"codeAdmin"
+);
+
+if(code){
+
+codeCourant = code;
+
+document
+.getElementById("codePartie")
+.innerHTML = code;
+
+ecouterPartie();
+
+}
+
+}
+
+</script>
+
+</body>
+</html>
